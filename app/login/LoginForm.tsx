@@ -1,8 +1,15 @@
 'use client';
 
-import { useState, useTransition } from 'react';
+import { useEffect, useState, useTransition } from 'react';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { loginAction } from '@/lib/auth/actions';
+
+function formatCountdown(totalSeconds: number): string {
+  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(safeSeconds / 60);
+  const seconds = safeSeconds % 60;
+  return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+}
 
 export interface DevQuickAccount {
   label: string;
@@ -26,7 +33,20 @@ export default function LoginForm({
   const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [isPending, startTransition] = useTransition();
+
+  const isRateLimited = remainingSeconds > 0;
+
+  useEffect(() => {
+    if (!isRateLimited) return;
+
+    const timer = window.setInterval(() => {
+      setRemainingSeconds((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [isRateLimited]);
 
   const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -34,6 +54,7 @@ export default function LoginForm({
 
     const trimmedEmail = email.trim();
     if (!trimmedEmail || !password) {
+      setRemainingSeconds(0);
       setErrorMessage('Email dan kata sandi wajib diisi.');
       return;
     }
@@ -51,6 +72,15 @@ export default function LoginForm({
     startTransition(async () => {
       const result = await loginAction(formData);
       if (result && !result.success) {
+        if (
+          typeof result.retryAfterSeconds === 'number' &&
+          result.retryAfterSeconds > 0
+        ) {
+          setRemainingSeconds(Math.max(1, Math.ceil(result.retryAfterSeconds)));
+          setErrorMessage('');
+          return;
+        }
+        setRemainingSeconds(0);
         setErrorMessage(result.error || 'Email atau kata sandi salah');
       }
     });
@@ -60,17 +90,28 @@ export default function LoginForm({
     setEmail(account.email);
     setPassword(account.password);
     setErrorMessage('');
+    setRemainingSeconds(0);
   };
 
   return (
     <div className="space-y-6">
-      {errorMessage && (
+      {(isRateLimited || errorMessage) && (
         <div
           role="alert"
           aria-live="polite"
           className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs sm:text-sm font-medium text-red-800"
         >
-          {errorMessage}
+          {isRateLimited ? (
+            <>
+              Terlalu banyak percobaan gagal. Silakan coba lagi dalam{' '}
+              <span className="tabular-nums font-semibold" aria-live="off">
+                {formatCountdown(remainingSeconds)}
+              </span>
+              .
+            </>
+          ) : (
+            errorMessage
+          )}
         </div>
       )}
 
@@ -93,6 +134,7 @@ export default function LoginForm({
             onChange={(e) => {
               setEmail(e.target.value);
               if (errorMessage) setErrorMessage('');
+              if (remainingSeconds > 0) setRemainingSeconds(0);
             }}
             placeholder="nama@sukabumikota.go.id"
             className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-[#172135] placeholder:text-slate-400 transition-colors hover:border-slate-400 focus:outline-none focus:border-[#159447] focus:ring-2 focus:ring-[#159447]/25 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-500 motion-reduce:transition-none"
@@ -155,7 +197,7 @@ export default function LoginForm({
               onChange={(e) => setRememberMe(e.target.checked)}
               className="w-4 h-4 rounded-md border-slate-300 accent-[#12803d] cursor-pointer disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] focus-visible:ring-offset-2"
             />
-            <span>Ingat saya selama 7 hari</span>
+            <span>Ingatkan saya</span>
           </label>
         </div>
 

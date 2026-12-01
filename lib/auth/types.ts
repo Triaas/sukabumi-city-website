@@ -16,6 +16,7 @@ export interface AuthUser {
 export interface AuthActionResult {
   success: boolean;
   error?: string;
+  retryAfterSeconds?: number;
 }
 
 export function getDefaultDashboardPath(role: UserRole): string {

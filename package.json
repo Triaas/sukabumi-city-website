@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "seed:users": "node --experimental-strip-types scripts/seed-users.ts",
-    "reset:superadmin": "node --experimental-strip-types scripts/reset-superadmin.ts"
+    "reset:superadmin": "node --experimental-strip-types scripts/reset-superadmin.ts",
+    "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui"
   },
   "dependencies": {
     "@base-ui/react": "^1.9.0",

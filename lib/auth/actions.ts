@@ -6,7 +6,7 @@ import pool from '@/lib/db/pool';
 import {
   buildAuthRateLimitKey,
   getClientIpFromHeaders,
-  isRateLimited,
+  getRateLimitStatus,
   RATE_LIMIT_ERROR_MESSAGE,
   recordFailedAttempt,
   resetRateLimit,
@@ -67,10 +67,12 @@ export async function loginAction(
 
   const clientIp = await getClientIpFromHeaders();
   const rateLimitKey = buildAuthRateLimitKey('login', clientIp, email);
-  if (isRateLimited(rateLimitKey)) {
+  const rateLimitStatus = getRateLimitStatus(rateLimitKey);
+  if (rateLimitStatus.limited) {
     return {
       success: false,
       error: RATE_LIMIT_ERROR_MESSAGE,
+      retryAfterSeconds: rateLimitStatus.retryAfterSeconds,
     };
   }
 
@@ -142,10 +144,12 @@ async function applyUserPasswordChange(
     clientIp,
     userId
   );
-  if (isRateLimited(rateLimitKey)) {
+  const rateLimitStatus = getRateLimitStatus(rateLimitKey);
+  if (rateLimitStatus.limited) {
     return {
       success: false,
       error: RATE_LIMIT_ERROR_MESSAGE,
+      retryAfterSeconds: rateLimitStatus.retryAfterSeconds,
     };
   }
 

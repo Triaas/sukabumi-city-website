@@ -106,14 +106,35 @@ function sweepStaleEntries(
   }
 }
 
+export interface RateLimitStatus {
+  limited: boolean;
+  retryAfterSeconds: number;
+}
+
+export function getRateLimitStatus(
+  key: string,
+  maxAttempts: number = AUTH_RATE_LIMIT_MAX_ATTEMPTS,
+  windowMs: number = AUTH_RATE_LIMIT_WINDOW_MS
+): RateLimitStatus {
+  const now = Date.now();
+  const store = getStore();
+  const active = pruneExpiredTimestamps(store, key, now, windowMs);
+  if (active.length < maxAttempts) {
+    return { limited: false, retryAfterSeconds: 0 };
+  }
+
+  const blockingTimestamp = active[active.length - maxAttempts];
+  const remainingMs = blockingTimestamp + windowMs - now;
+  const retryAfterSeconds = Math.max(1, Math.ceil(remainingMs / 1000));
+  return { limited: true, retryAfterSeconds };
+}
+
 export function isRateLimited(
   key: string,
   maxAttempts: number = AUTH_RATE_LIMIT_MAX_ATTEMPTS,
   windowMs: number = AUTH_RATE_LIMIT_WINDOW_MS
 ): boolean {
-  const store = getStore();
-  const active = pruneExpiredTimestamps(store, key, Date.now(), windowMs);
-  return active.length >= maxAttempts;
+  return getRateLimitStatus(key, maxAttempts, windowMs).limited;
 }
 
 export function recordFailedAttempt(
