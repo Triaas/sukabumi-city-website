@@ -8,7 +8,12 @@ import {
   deleteCategory,
   getNewsByCategoryId,
   reassignAndDeleteCategory,
+  reassignSelectedNewsCategory,
+  deleteCategoryAndDraftNews,
+  reassignSelectedNewsAndDeleteCategory,
   type CategoryMutationResult,
+  type DeleteCategoryAndDraftResult,
+  type ReassignSelectedAndDeleteResult,
   type CategoryLinkedNewsItem,
 } from '@/lib/berita/category';
 
@@ -79,6 +84,57 @@ export async function reassignAndDeleteCategoryAction(
   const result = await reassignAndDeleteCategory(
     sourceCategoryId,
     targetCategoryId
+  );
+
+  if (result.success) {
+    revalidateCategoryRoutes();
+  }
+
+  return result;
+}
+
+export async function reassignSelectedNewsCategoryAction(
+  sourceCategoryId: number,
+  targetCategoryId: number,
+  beritaIds: number[]
+): Promise<CategoryMutationResult> {
+  await requireRole(['SUPER_ADMIN', 'ADMIN_BERITA']);
+  const result = await reassignSelectedNewsCategory(
+    sourceCategoryId,
+    targetCategoryId,
+    beritaIds
+  );
+
+  if (result.success) {
+    revalidateCategoryRoutes();
+  }
+
+  return result;
+}
+
+export async function deleteCategoryAndDraftNewsAction(
+  categoryId: number
+): Promise<DeleteCategoryAndDraftResult> {
+  await requireRole(['SUPER_ADMIN', 'ADMIN_BERITA']);
+  const result = await deleteCategoryAndDraftNews(categoryId);
+
+  if (result.success) {
+    revalidateCategoryRoutes();
+  }
+
+  return result;
+}
+
+export async function reassignSelectedNewsAndDeleteCategoryAction(
+  sourceCategoryId: number,
+  targetCategoryId: number,
+  beritaIds: number[]
+): Promise<ReassignSelectedAndDeleteResult> {
+  await requireRole(['SUPER_ADMIN', 'ADMIN_BERITA']);
+  const result = await reassignSelectedNewsAndDeleteCategory(
+    sourceCategoryId,
+    targetCategoryId,
+    beritaIds
   );
 
   if (result.success) {

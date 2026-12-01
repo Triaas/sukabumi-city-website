@@ -105,6 +105,7 @@ export default async function AdminBeritaPage({ searchParams }: AdminBeritaPageP
             row.categoryName
                 .split(',')
                 .map((cat) => cat.trim().toLowerCase())
+                .filter(Boolean)
                 .includes(targetCat)
 
         const matchStatus =
@@ -342,14 +343,20 @@ export default async function AdminBeritaPage({ searchParams }: AdminBeritaPageP
                                             {/* KATEGORI */}
                                             <td className="py-4 px-4 text-center">
                                                 <div className="flex flex-wrap items-center justify-center gap-1">
-                                                    {row.categories.map((cat) => (
-                                                        <span
-                                                            key={cat}
-                                                            className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-slate-100 text-slate-700 border-slate-200 whitespace-nowrap"
-                                                        >
-                                                            {cat}
+                                                    {row.categories.length > 0 ? (
+                                                        row.categories.map((cat) => (
+                                                            <span
+                                                                key={cat}
+                                                                className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-slate-100 text-slate-700 border-slate-200 whitespace-nowrap"
+                                                            >
+                                                                {cat}
+                                                            </span>
+                                                        ))
+                                                    ) : (
+                                                        <span className="inline-flex items-center justify-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border bg-amber-50 text-amber-800 border-amber-200 whitespace-nowrap">
+                                                            Tanpa Kategori
                                                         </span>
-                                                    ))}
+                                                    )}
                                                 </div>
                                             </td>
 

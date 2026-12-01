@@ -70,7 +70,7 @@ export async function getAdminNewsList(options?: {
            INNER JOIN public.categories c2 ON bc.category_id = c2.id
            WHERE bc.berita_id = b.id),
           c.name,
-          'Informasi'
+          ''
         ) AS category_name
       FROM public.berita b
       LEFT JOIN public.categories c ON b.category_id = c.id
@@ -88,11 +88,13 @@ export async function getAdminNewsList(options?: {
         .slice(0, 140);
 
       const normalizedImg = normalizeImageUrl(row.image_url) ?? null;
-      const categoryName = row.category_name || 'Informasi';
+      const categoryName = (row.category_name || '').trim();
       const categoryList = categoryName
-        .split(',')
-        .map((c: string) => c.trim())
-        .filter(Boolean);
+        ? categoryName
+            .split(',')
+            .map((c: string) => c.trim())
+            .filter(Boolean)
+        : [];
       const authorName = row.author_name || 'Diskominfo Kota Sukabumi';
       const authorId =
         row.author_id !== null && row.author_id !== undefined
@@ -123,7 +125,7 @@ export async function getAdminNewsList(options?: {
         categoryId: row.category_id ?? null,
         categoryName,
         category_name: categoryName,
-        categories: categoryList.length > 0 ? categoryList : [categoryName],
+        categories: categoryList,
         authorId,
         author_id: authorId,
         authorName,

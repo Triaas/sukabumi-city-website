@@ -15,10 +15,29 @@ export interface CategoryMutationResult {
   success: boolean;
   error?: string;
   movedCount?: number;
+  remainingCount?: number;
   category?: {
     id: number;
     name: string;
   };
+}
+
+export interface DeleteCategoryAndDraftResult {
+  success: boolean;
+  error?: string;
+  deletedCategoryName?: string;
+  draftedCount?: number;
+  keptPublishedCount?: number;
+}
+
+export interface ReassignSelectedAndDeleteResult {
+  success: boolean;
+  error?: string;
+  deletedCategoryName?: string;
+  targetCategoryName?: string;
+  movedCount?: number;
+  draftedCount?: number;
+  keptPublishedCount?: number;
 }
 
 export interface CategoryLinkedNewsItem {
@@ -592,6 +611,565 @@ export async function reassignAndDeleteCategory(
     return {
       success: false,
       error: 'Gagal memindahkan berita dan menghapus kategori.',
+    };
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Memindahkan sejumlah berita terpilih dari `sourceCategoryId` ke `targetCategoryId`
+ * dalam satu transaksi database tanpa menghapus kategori asal.
+ */
+export async function reassignSelectedNewsCategory(
+  sourceCategoryId: number,
+  targetCategoryId: number,
+  beritaIds: number[]
+): Promise<CategoryMutationResult> {
+  const sourceId = Number(sourceCategoryId);
+  const targetId = Number(targetCategoryId);
+  const uniqueIds = [
+    ...new Set(
+      (beritaIds || [])
+        .map((id) => Number(id))
+        .filter((id) => Number.isFinite(id) && id > 0)
+    ),
+  ];
+
+  if (
+    !Number.isFinite(sourceId) ||
+    sourceId <= 0 ||
+    !Number.isFinite(targetId) ||
+    targetId <= 0
+  ) {
+    return {
+      success: false,
+      error: 'Kategori asal atau tujuan tidak valid.',
+    };
+  }
+
+  if (sourceId === targetId) {
+    return {
+      success: false,
+      error: 'Kategori tujuan harus berbeda dari kategori asal.',
+    };
+  }
+
+  if (uniqueIds.length === 0) {
+    return {
+      success: false,
+      error: 'Pilih minimal satu berita yang akan dipindahkan.',
+    };
+  }
+
+  await ensureBeritaCategoriesTable();
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const cats = await client.query<{ id: number; name: string }>(
+      'SELECT id, name FROM public.categories WHERE id = ANY($1::int[])',
+      [[sourceId, targetId]]
+    );
+
+    const sourceCat = cats.rows.find((c) => Number(c.id) === sourceId);
+    const targetCat = cats.rows.find((c) => Number(c.id) === targetId);
+
+    if (!sourceCat) {
+      await client.query('ROLLBACK');
+      return {
+        success: false,
+        error: 'Kategori asal tidak ditemukan.',
+      };
+    }
+
+    if (!targetCat) {
+      await client.query('ROLLBACK');
+      return {
+        success: false,
+        error: 'Kategori tujuan tidak ditemukan.',
+      };
+    }
+
+    const linkedRes = await client.query<{ berita_id: number }>(
+      `SELECT berita_id FROM public.berita_categories
+       WHERE category_id = $1 AND berita_id = ANY($2::int[])
+       UNION
+       SELECT id AS berita_id FROM public.berita
+       WHERE category_id = $1 AND id = ANY($2::int[])`,
+      [sourceId, uniqueIds]
+    );
+
+    const affectedIds = linkedRes.rows.map((r) => Number(r.berita_id));
+
+    if (affectedIds.length === 0) {
+      await client.query('ROLLBACK');
+      return {
+        success: false,
+        error: 'Berita yang dipilih sudah tidak terikat pada kategori ini.',
+      };
+    }
+
+    await client.query(
+      `INSERT INTO public.berita_categories (berita_id, category_id, position)
+       SELECT unnest($1::int[]), $2, 0
+       ON CONFLICT (berita_id, category_id) DO NOTHING`,
+      [affectedIds, targetId]
+    );
+
+    await client.query(
+      `DELETE FROM public.berita_categories
+       WHERE category_id = $1 AND berita_id = ANY($2::int[])`,
+      [sourceId, affectedIds]
+    );
+
+    await client.query(
+      `UPDATE public.berita
+       SET category_id = $2
+       WHERE category_id = $1 AND id = ANY($3::int[])`,
+      [sourceId, targetId, affectedIds]
+    );
+
+    const remainingRes = await client.query<{ remaining_count: number }>(
+      `SELECT COUNT(*)::int AS remaining_count FROM (
+         SELECT berita_id FROM public.berita_categories WHERE category_id = $1
+         UNION
+         SELECT id AS berita_id FROM public.berita WHERE category_id = $1
+       ) remaining`,
+      [sourceId]
+    );
+
+    const remainingCount = Number(remainingRes.rows[0]?.remaining_count) || 0;
+
+    await client.query('COMMIT');
+
+    return {
+      success: true,
+      movedCount: affectedIds.length,
+      remainingCount,
+      category: {
+        id: targetId,
+        name: targetCat.name,
+      },
+    };
+  } catch (error: unknown) {
+    await client.query('ROLLBACK');
+    console.error('Error in reassignSelectedNewsCategory:', error);
+    return {
+      success: false,
+      error: 'Gagal memindahkan berita terpilih ke kategori tujuan.',
+    };
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Menghapus kategori dari `public.categories` dalam satu transaksi database.
+ * Berita yang masih memiliki kategori lain dipertahankan statusnya (dan `category_id`
+ * disinkronkan jika menjadi NULL), sedangkan berita yang kehilangan seluruh kategorinya
+ * otomatis diturunkan menjadi `DRAFT` dengan `category_id = NULL`.
+ */
+export async function deleteCategoryAndDraftNews(
+  categoryId: number
+): Promise<DeleteCategoryAndDraftResult> {
+  const numericId = Number(categoryId);
+  if (!Number.isFinite(numericId) || numericId <= 0) {
+    return {
+      success: false,
+      error: 'ID kategori tidak valid.',
+    };
+  }
+
+  await ensureBeritaCategoriesTable();
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const catRes = await client.query<{ id: number; name: string }>(
+      'SELECT id, name FROM public.categories WHERE id = $1 LIMIT 1',
+      [numericId]
+    );
+
+    if ((catRes.rowCount ?? 0) === 0) {
+      await client.query('ROLLBACK');
+      return {
+        success: false,
+        error: 'Data kategori tidak ditemukan.',
+      };
+    }
+
+    const deletedCategoryName = catRes.rows[0].name;
+
+    const affectedRes = await client.query<{
+      id: number;
+      status: string;
+      was_published: boolean;
+    }>(
+      `WITH linked AS (
+         SELECT berita_id FROM public.berita_categories WHERE category_id = $1
+         UNION
+         SELECT id AS berita_id FROM public.berita WHERE category_id = $1
+       )
+       SELECT
+         b.id,
+         b.status,
+         COALESCE(b.was_published, FALSE) AS was_published
+       FROM linked l
+       INNER JOIN public.berita b ON b.id = l.berita_id`,
+      [numericId]
+    );
+
+    const affectedRows = affectedRes.rows.map((r) => ({
+      id: Number(r.id),
+      status: String(r.status || 'DRAFT'),
+      was_published: Boolean(r.was_published),
+    }));
+
+    // Hapus kategori (ON DELETE CASCADE di berita_categories & ON DELETE SET NULL di berita.category_id)
+    await client.query('DELETE FROM public.categories WHERE id = $1', [
+      numericId,
+    ]);
+
+    let draftedCount = 0;
+    let keptPublishedCount = 0;
+
+    if (affectedRows.length > 0) {
+      const affectedIds = affectedRows.map((r) => r.id);
+
+      const remainingRes = await client.query<{
+        berita_id: number;
+        category_id: number;
+      }>(
+        `SELECT DISTINCT ON (berita_id)
+           berita_id,
+           category_id
+         FROM public.berita_categories
+         WHERE berita_id = ANY($1::int[])
+         ORDER BY berita_id ASC, position ASC, category_id ASC`,
+        [affectedIds]
+      );
+
+      const remainingCategoryByBerita = new Map<number, number>();
+      for (const row of remainingRes.rows) {
+        remainingCategoryByBerita.set(
+          Number(row.berita_id),
+          Number(row.category_id)
+        );
+      }
+
+      const toDraftIds: number[] = [];
+      const alreadyDraftZeroCatIds: number[] = [];
+
+      for (const item of affectedRows) {
+        const fallbackCategoryId = remainingCategoryByBerita.get(item.id);
+
+        if (fallbackCategoryId !== undefined) {
+          // Masih memiliki >= 1 kategori lain: pertahankan status & sinkronkan category_id jika NULL
+          await client.query(
+            `UPDATE public.berita
+             SET category_id = $2
+             WHERE id = $1 AND category_id IS NULL`,
+            [item.id, fallbackCategoryId]
+          );
+
+          if (item.status === 'PUBLISHED') {
+            keptPublishedCount += 1;
+          }
+        } else {
+          // Memiliki 0 kategori tersisa
+          if (item.status === 'PUBLISHED' || item.status === 'SUBMITTED') {
+            toDraftIds.push(item.id);
+          } else {
+            alreadyDraftZeroCatIds.push(item.id);
+          }
+        }
+      }
+
+      if (toDraftIds.length > 0) {
+        const draftedRes = await client.query(
+          `UPDATE public.berita
+           SET status = 'DRAFT',
+               category_id = NULL,
+               published_at = CASE WHEN status = 'PUBLISHED' THEN NULL ELSE published_at END,
+               was_published = CASE WHEN status = 'PUBLISHED' THEN TRUE ELSE COALESCE(was_published, FALSE) END,
+               updated_at = NOW()
+           WHERE id = ANY($1::int[])
+             AND status IN ('PUBLISHED', 'SUBMITTED')`,
+          [toDraftIds]
+        );
+        draftedCount = draftedRes.rowCount ?? toDraftIds.length;
+      }
+
+      if (alreadyDraftZeroCatIds.length > 0) {
+        await client.query(
+          `UPDATE public.berita
+           SET category_id = NULL
+           WHERE id = ANY($1::int[])`,
+          [alreadyDraftZeroCatIds]
+        );
+      }
+    }
+
+    await client.query('COMMIT');
+
+    return {
+      success: true,
+      deletedCategoryName,
+      draftedCount,
+      keptPublishedCount,
+    };
+  } catch (error: unknown) {
+    await client.query('ROLLBACK');
+    console.error('Error in deleteCategoryAndDraftNews:', error);
+    return {
+      success: false,
+      error: 'Gagal menghapus kategori dan mengubah berita terkait ke draf.',
+    };
+  } finally {
+    client.release();
+  }
+}
+
+/**
+ * Memindahkan berita terpilih (`beritaIds`) dari `sourceCategoryId` ke `targetCategoryId`,
+ * lalu menghapus `sourceCategoryId` dalam satu transaksi database.
+ * Sisa berita yang tidak dicentang akan dipertahankan statusnya jika masih memiliki
+ * kategori lain, atau otomatis diturunkan menjadi `DRAFT` bila tidak memiliki kategori tersisa.
+ */
+export async function reassignSelectedNewsAndDeleteCategory(
+  sourceCategoryId: number,
+  targetCategoryId: number,
+  beritaIds: number[]
+): Promise<ReassignSelectedAndDeleteResult> {
+  const sourceId = Number(sourceCategoryId);
+  const targetId = Number(targetCategoryId);
+  const uniqueIds = [
+    ...new Set(
+      (beritaIds || [])
+        .map((id) => Number(id))
+        .filter((id) => Number.isFinite(id) && id > 0)
+    ),
+  ];
+
+  if (
+    !Number.isFinite(sourceId) ||
+    sourceId <= 0 ||
+    !Number.isFinite(targetId) ||
+    targetId <= 0
+  ) {
+    return {
+      success: false,
+      error: 'Kategori asal atau tujuan tidak valid.',
+    };
+  }
+
+  if (sourceId === targetId) {
+    return {
+      success: false,
+      error: 'Kategori tujuan harus berbeda dari kategori yang akan dihapus.',
+    };
+  }
+
+  if (uniqueIds.length === 0) {
+    return {
+      success: false,
+      error: 'Pilih minimal satu berita yang akan dipindahkan.',
+    };
+  }
+
+  await ensureBeritaCategoriesTable();
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const cats = await client.query<{ id: number; name: string }>(
+      'SELECT id, name FROM public.categories WHERE id = ANY($1::int[])',
+      [[sourceId, targetId]]
+    );
+
+    const sourceCat = cats.rows.find((c) => Number(c.id) === sourceId);
+    const targetCat = cats.rows.find((c) => Number(c.id) === targetId);
+
+    if (!sourceCat) {
+      await client.query('ROLLBACK');
+      return {
+        success: false,
+        error: 'Kategori yang akan dihapus tidak ditemukan.',
+      };
+    }
+
+    if (!targetCat) {
+      await client.query('ROLLBACK');
+      return {
+        success: false,
+        error: 'Kategori tujuan tidak ditemukan.',
+      };
+    }
+
+    const linkedRes = await client.query<{
+      id: number;
+      status: string;
+      was_published: boolean;
+    }>(
+      `WITH linked AS (
+         SELECT berita_id FROM public.berita_categories WHERE category_id = $1
+         UNION
+         SELECT id AS berita_id FROM public.berita WHERE category_id = $1
+       )
+       SELECT
+         b.id,
+         b.status,
+         COALESCE(b.was_published, FALSE) AS was_published
+       FROM linked l
+       INNER JOIN public.berita b ON b.id = l.berita_id`,
+      [sourceId]
+    );
+
+    const allLinkedRows = linkedRes.rows.map((r) => ({
+      id: Number(r.id),
+      status: String(r.status || 'DRAFT'),
+      was_published: Boolean(r.was_published),
+    }));
+
+    const selectedSet = new Set(uniqueIds);
+    const selectedRows = allLinkedRows.filter((r) => selectedSet.has(r.id));
+    const unselectedRows = allLinkedRows.filter((r) => !selectedSet.has(r.id));
+
+    if (selectedRows.length === 0) {
+      await client.query('ROLLBACK');
+      return {
+        success: false,
+        error: 'Berita yang dipilih sudah tidak terikat pada kategori ini.',
+      };
+    }
+
+    const selectedIds = selectedRows.map((r) => r.id);
+
+    // 1. Pindahkan berita terpilih ke kategori tujuan tanpa duplikasi
+    await client.query(
+      `INSERT INTO public.berita_categories (berita_id, category_id, position)
+       SELECT unnest($1::int[]), $2, 0
+       ON CONFLICT (berita_id, category_id) DO NOTHING`,
+      [selectedIds, targetId]
+    );
+
+    await client.query(
+      `DELETE FROM public.berita_categories
+       WHERE category_id = $1 AND berita_id = ANY($2::int[])`,
+      [sourceId, selectedIds]
+    );
+
+    await client.query(
+      `UPDATE public.berita
+       SET category_id = $2
+       WHERE category_id = $1 AND id = ANY($3::int[])`,
+      [sourceId, targetId, selectedIds]
+    );
+
+    // 2. Hapus kategori asal (ON DELETE CASCADE di berita_categories & ON DELETE SET NULL di berita.category_id)
+    await client.query('DELETE FROM public.categories WHERE id = $1', [
+      sourceId,
+    ]);
+
+    // 3. Tangani sisa berita yang tidak dicentang
+    let draftedCount = 0;
+    let keptPublishedCount = 0;
+
+    if (unselectedRows.length > 0) {
+      const unselectedIds = unselectedRows.map((r) => r.id);
+
+      const remainingRes = await client.query<{
+        berita_id: number;
+        category_id: number;
+      }>(
+        `SELECT DISTINCT ON (berita_id)
+           berita_id,
+           category_id
+         FROM public.berita_categories
+         WHERE berita_id = ANY($1::int[])
+         ORDER BY berita_id ASC, position ASC, category_id ASC`,
+        [unselectedIds]
+      );
+
+      const remainingCategoryByBerita = new Map<number, number>();
+      for (const row of remainingRes.rows) {
+        remainingCategoryByBerita.set(
+          Number(row.berita_id),
+          Number(row.category_id)
+        );
+      }
+
+      const toDraftIds: number[] = [];
+      const alreadyDraftZeroCatIds: number[] = [];
+
+      for (const item of unselectedRows) {
+        const fallbackCategoryId = remainingCategoryByBerita.get(item.id);
+
+        if (fallbackCategoryId !== undefined) {
+          await client.query(
+            `UPDATE public.berita
+             SET category_id = $2
+             WHERE id = $1 AND category_id IS NULL`,
+            [item.id, fallbackCategoryId]
+          );
+
+          if (item.status === 'PUBLISHED') {
+            keptPublishedCount += 1;
+          }
+        } else {
+          if (item.status === 'PUBLISHED' || item.status === 'SUBMITTED') {
+            toDraftIds.push(item.id);
+          } else {
+            alreadyDraftZeroCatIds.push(item.id);
+          }
+        }
+      }
+
+      if (toDraftIds.length > 0) {
+        const draftedRes = await client.query(
+          `UPDATE public.berita
+           SET status = 'DRAFT',
+               category_id = NULL,
+               published_at = CASE WHEN status = 'PUBLISHED' THEN NULL ELSE published_at END,
+               was_published = CASE WHEN status = 'PUBLISHED' THEN TRUE ELSE COALESCE(was_published, FALSE) END,
+               updated_at = NOW()
+           WHERE id = ANY($1::int[])
+             AND status IN ('PUBLISHED', 'SUBMITTED')`,
+          [toDraftIds]
+        );
+        draftedCount = draftedRes.rowCount ?? toDraftIds.length;
+      }
+
+      if (alreadyDraftZeroCatIds.length > 0) {
+        await client.query(
+          `UPDATE public.berita
+           SET category_id = NULL
+           WHERE id = ANY($1::int[])`,
+          [alreadyDraftZeroCatIds]
+        );
+      }
+    }
+
+    await client.query('COMMIT');
+
+    return {
+      success: true,
+      deletedCategoryName: sourceCat.name,
+      targetCategoryName: targetCat.name,
+      movedCount: selectedIds.length,
+      draftedCount,
+      keptPublishedCount,
+    };
+  } catch (error: unknown) {
+    await client.query('ROLLBACK');
+    console.error('Error in reassignSelectedNewsAndDeleteCategory:', error);
+    return {
+      success: false,
+      error: 'Gagal memindahkan berita terpilih dan menghapus kategori.',
     };
   } finally {
     client.release();
