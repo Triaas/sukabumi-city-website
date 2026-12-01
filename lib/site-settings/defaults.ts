@@ -975,6 +975,8 @@ export const DEFAULT_PARTNERS_SETTINGS: PartnersSettings = {
   ],
 };
 
+export const MAX_RELATED_LINKS = 5;
+
 export const DEFAULT_HEADER_FOOTER_SETTINGS: HeaderFooterSettings = {
   headerLogoUrl: '/logo.png',
   footerLogoUrl: '/images/Lambang_Kota_Sukabumi.png',
@@ -993,14 +995,17 @@ export const DEFAULT_HEADER_FOOTER_SETTINGS: HeaderFooterSettings = {
     {
       label: 'Layanan Pengadaan LPSE',
       href: 'https://lpse.jabarprov.go.id/',
+      logoUrl: '/uploads/site/1796090606200-145131ee518f2ddf.png',
     },
     {
       label: 'Layanan Informasi Publik (PPID)',
       href: 'https://ppid.sukabumikota.go.id/',
+      logoUrl: '/uploads/site/1796090858460-ec3fc742bd0daa85.png',
     },
     {
       label: 'Layanan Informasi Hukum (JDIH)',
       href: 'https://jdih.sukabumikota.go.id/beranda',
+      logoUrl: '/uploads/site/1796090865054-b47a0a35269f5866.png',
     },
   ],
   socialLinks: {

@@ -1,8 +1,11 @@
 'use client'
 
-import { MapPin, Phone, Mail } from 'lucide-react'
+import { MapPin, Phone, Mail, Building2, ArrowUpRight } from 'lucide-react'
 import type { HeaderFooterSettings } from '@/lib/site-settings/types'
-import { DEFAULT_HEADER_FOOTER_SETTINGS } from '@/lib/site-settings/defaults'
+import {
+  DEFAULT_HEADER_FOOTER_SETTINGS,
+  MAX_RELATED_LINKS,
+} from '@/lib/site-settings/defaults'
 import { sanitizeSafeUrl } from '@/lib/security/sanitize'
 
 function FacebookLogo() {
@@ -149,24 +152,57 @@ export function Footer({
           </div>
           <div className="md:pl-6 lg:pl-14 xl:pl-10">
             <h3 className="text-lg font-bold">TAUTAN TERKAIT</h3>
-            <div className="mt-8 flex flex-col gap-5 text-white/80">
-              {settings.relatedLinks.map((item, idx) => {
+            <div className="mt-8 flex flex-col gap-2.5 max-w-[320px]">
+              {(settings.relatedLinks || []).slice(0, MAX_RELATED_LINKS).map((item, idx) => {
                 const safeItemHref = sanitizeSafeUrl(item.href, {
                   allowRelative: true,
                   allowHttp: true,
                   allowHash: true,
                   fallback: '#',
                 })
+                const safeLogoUrl = sanitizeSafeUrl(item.logoUrl, {
+                  allowRelative: true,
+                  allowHttp: true,
+                  allowHash: false,
+                  fallback: '',
+                })
                 return (
-                <a
-                  key={`${item.label}-${idx}`}
-                  href={safeItemHref}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="group cursor-pointer hover:text-green-400 transition-colors inline-flex items-center gap-3"
-                >
-                  {item.label}
-                </a>
+                  <a
+                    key={`${item.label}-${idx}`}
+                    href={safeItemHref}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="group flex items-center gap-3 rounded-lg border border-white/10 bg-white/5 px-3 py-2.5 transition hover:border-white/25 hover:bg-white/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4ade80]"
+                  >
+                    {safeLogoUrl ? (
+                      <span className="flex h-10 w-16 shrink-0 items-center justify-center rounded-md bg-white px-1.5 py-1">
+                        <img
+                          src={safeLogoUrl}
+                          alt={item.label}
+                          width={64}
+                          height={40}
+                          className="h-full w-full object-contain"
+                        />
+                      </span>
+                    ) : (
+                      <span
+                        className="flex h-10 w-16 shrink-0 items-center justify-center rounded-md bg-white/10 text-slate-300"
+                        aria-hidden="true"
+                      >
+                        <Building2 className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                    )}
+                    <span
+                      className="flex-1 truncate text-sm text-slate-200 transition group-hover:text-white"
+                      title={item.label}
+                    >
+                      {item.label}
+                    </span>
+                    <ArrowUpRight
+                      className="h-3.5 w-3.5 shrink-0 text-slate-400 transition group-hover:text-white"
+                      aria-hidden="true"
+                    />
+                  </a>
                 )
               })}
             </div>

@@ -92,6 +92,7 @@ export interface PartnersSettings {
 export interface RelatedLinkItem {
   label: string;
   href: string;
+  logoUrl?: string;
 }
 
 export interface SocialLinksSettings {

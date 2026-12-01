@@ -7,6 +7,7 @@ import { sanitizeSafeUrl } from '@/lib/security/sanitize';
 import { isUploadValidationError, saveSiteAssetImage } from '@/lib/upload';
 import {
   DEFAULT_SITE_SETTINGS,
+  MAX_RELATED_LINKS,
   normalizeYoutubeEmbedUrl,
   orderOpdCategories,
 } from './defaults';
@@ -322,6 +323,15 @@ export async function updateSiteSectionAction<K extends SiteSectionKey>(
       }
       case 'headerFooter': {
         const hfPayload = payload as SiteSettingsMap['headerFooter'];
+        if (
+          Array.isArray(hfPayload.relatedLinks) &&
+          hfPayload.relatedLinks.length > MAX_RELATED_LINKS
+        ) {
+          return {
+            success: false,
+            error: `Maksimal ${MAX_RELATED_LINKS} tautan terkait yang dapat disimpan.`,
+          };
+        }
         normalizedPayload = {
           ...hfPayload,
           headerLogoUrl: sanitizeOptionalAssetUrl(hfPayload.headerLogoUrl),
@@ -329,10 +339,14 @@ export async function updateSiteSectionAction<K extends SiteSectionKey>(
           mapsUrl: sanitizeOptionalLinkUrl(hfPayload.mapsUrl, '#'),
           managedByUrl: sanitizeOptionalLinkUrl(hfPayload.managedByUrl, '#'),
           relatedLinks: Array.isArray(hfPayload.relatedLinks)
-            ? hfPayload.relatedLinks.map((link) => ({
-                ...link,
-                href: sanitizeOptionalLinkUrl(link.href, '#'),
-              }))
+            ? hfPayload.relatedLinks.slice(0, MAX_RELATED_LINKS).map((link) => {
+                const sanitizedLogoUrl = sanitizeOptionalAssetUrl(link.logoUrl);
+                return {
+                  label: link.label,
+                  href: sanitizeOptionalLinkUrl(link.href, '#'),
+                  ...(sanitizedLogoUrl ? { logoUrl: sanitizedLogoUrl } : {}),
+                };
+              })
             : [],
           socialLinks: {
             facebook: sanitizeOptionalLinkUrl(hfPayload.socialLinks?.facebook),

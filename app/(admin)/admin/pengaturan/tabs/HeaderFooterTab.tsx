@@ -7,8 +7,11 @@ import {
   Trash2,
   RotateCcw,
   Save,
+  X,
+  ImageIcon,
 } from 'lucide-react'
 import type { HeaderFooterSettings } from '@/lib/site-settings/types'
+import { MAX_RELATED_LINKS } from '@/lib/site-settings/defaults'
 import {
   updateSiteSectionAction,
   resetSiteSectionAction,
@@ -29,9 +32,14 @@ export default function HeaderFooterTab({
 } & TabUnsavedProps) {
   const [formData, setFormData] = useState<HeaderFooterSettings>(initialData)
   const [uploadingLogo, setUploadingLogo] = useState(false)
+  const [uploadingRelatedIndex, setUploadingRelatedIndex] = useState<
+    number | null
+  >(null)
   const [isSaving, setIsSaving] = useState(false)
   const [isResetting, setIsResetting] = useState(false)
   const [showResetConfirm, setShowResetConfirm] = useState(false)
+
+  const isRelatedLinksFull = formData.relatedLinks.length >= MAX_RELATED_LINKS
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -65,23 +73,65 @@ export default function HeaderFooterTab({
   }
 
   const handleAddRelatedLink = () => {
-    setFormData((prev) => ({
-      ...prev,
-      relatedLinks: [
-        ...prev.relatedLinks,
-        { label: 'Tautan Baru', href: 'https://' },
-      ],
-    }))
+    setFormData((prev) => {
+      if (prev.relatedLinks.length >= MAX_RELATED_LINKS) return prev
+      return {
+        ...prev,
+        relatedLinks: [
+          ...prev.relatedLinks,
+          { label: 'Tautan Baru', href: 'https://' },
+        ],
+      }
+    })
   }
 
   const handleUpdateRelatedLink = (
     index: number,
-    field: 'label' | 'href',
+    field: 'label' | 'href' | 'logoUrl',
     value: string
   ) => {
     setFormData((prev) => {
       const next = [...prev.relatedLinks]
       next[index] = { ...next[index], [field]: value }
+      return { ...prev, relatedLinks: next }
+    })
+  }
+
+  const handleRelatedLogoUpload = async (
+    index: number,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0]
+    if (!file) return
+
+    setUploadingRelatedIndex(index)
+
+    try {
+      const fd = new FormData()
+      fd.append('file', file)
+      const res = await uploadSiteImageAction(fd)
+      if (!res.success || !res.imageUrl) {
+        onNotify('error', res.error || 'Gagal mengunggah logo lembaga.')
+      } else {
+        handleUpdateRelatedLink(index, 'logoUrl', res.imageUrl)
+        onNotify(
+          'success',
+          'Logo lembaga berhasil diunggah. Klik Simpan Perubahan untuk menerapkan.'
+        )
+      }
+    } catch {
+      onNotify('error', 'Terjadi kesalahan saat mengunggah logo lembaga.')
+    } finally {
+      setUploadingRelatedIndex(null)
+      e.target.value = ''
+    }
+  }
+
+  const handleRemoveRelatedLogo = (index: number) => {
+    setFormData((prev) => {
+      const next = [...prev.relatedLinks]
+      const { logoUrl: _removed, ...rest } = next[index]
+      next[index] = rest
       return { ...prev, relatedLinks: next }
     })
   }
@@ -450,57 +500,146 @@ export default function HeaderFooterTab({
 
           {/* Tautan Terkait & Media Sosial */}
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm space-y-5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-bold text-[#172135]">
-                Tautan Terkait di Footer
-              </h2>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg font-bold text-[#172135]">
+                    Tautan Terkait di Footer
+                  </h2>
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-[#566276]">
+                    ({formData.relatedLinks.length} / {MAX_RELATED_LINKS})
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#566276] mt-0.5">
+                  {isRelatedLinksFull
+                    ? `Batas tercapai: maksimal ${MAX_RELATED_LINKS} tautan terkait.`
+                    : `Maksimal ${MAX_RELATED_LINKS} tautan terkait beserta logo lembaga (opsional).`}
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={handleAddRelatedLink}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-green-50 border border-green-200 px-3 py-2 text-xs font-bold text-[#159447] hover:bg-green-100 cursor-pointer min-h-[38px]"
+                disabled={isRelatedLinksFull}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-green-50 border border-green-200 px-3 py-2 text-xs font-bold text-[#159447] hover:bg-green-100 disabled:opacity-50 disabled:hover:bg-green-50 disabled:cursor-not-allowed cursor-pointer min-h-[44px]"
               >
                 <Plus size={14} aria-hidden="true" />
                 Tambah Tautan
               </button>
             </div>
 
-            <div className="space-y-3">
-              {formData.relatedLinks.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center rounded-xl border border-slate-200 bg-slate-50/70 p-2.5"
-                >
-                  <input
-                    type="text"
-                    aria-label={`Nama tautan terkait ${idx + 1}`}
-                    value={item.label}
-                    onChange={(e) =>
-                      handleUpdateRelatedLink(idx, 'label', e.target.value)
-                    }
-                    placeholder="Nama Layanan"
-                    className="sm:col-span-5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#172135]"
-                  />
-                  <input
-                    type="url"
-                    aria-label={`URL tautan terkait ${idx + 1}`}
-                    value={item.href}
-                    onChange={(e) =>
-                      handleUpdateRelatedLink(idx, 'href', e.target.value)
-                    }
-                    placeholder="https://..."
-                    className="sm:col-span-6 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#172135]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveRelatedLink(idx)}
-                    aria-label={`Hapus tautan ${item.label}`}
-                    className="sm:col-span-1 grid size-9 place-items-center rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50 cursor-pointer justify-self-end"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              ))}
-            </div>
+            {formData.relatedLinks.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-4 py-6 text-center">
+                <p className="text-xs font-medium text-[#566276]">
+                  Belum ada tautan terkait. Klik tombol Tambah Tautan untuk menambahkan lembaga.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {formData.relatedLinks.map((item, idx) => {
+                  const isUploadingThis = uploadingRelatedIndex === idx
+                  const uploadInputId = `related-link-logo-${idx}`
+                  return (
+                    <div
+                      key={idx}
+                      className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2.5"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2.5">
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-16 h-10 shrink-0 bg-white border border-slate-200 rounded-md px-1.5 py-1 flex items-center justify-center">
+                            {item.logoUrl ? (
+                              <img
+                                src={item.logoUrl}
+                                alt={item.label || `Logo tautan ${idx + 1}`}
+                                width={64}
+                                height={40}
+                                className="h-full w-full object-contain"
+                              />
+                            ) : (
+                              <ImageIcon
+                                size={16}
+                                className="text-slate-400"
+                                aria-hidden="true"
+                              />
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <input
+                              id={uploadInputId}
+                              type="file"
+                              accept="image/jpeg,image/png,image/webp"
+                              onChange={(e) => handleRelatedLogoUpload(idx, e)}
+                              className="sr-only"
+                            />
+                            <label
+                              htmlFor={uploadInputId}
+                              className={`inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#172135] hover:bg-slate-100 cursor-pointer min-h-[34px] ${
+                                isUploadingThis
+                                  ? 'opacity-60 pointer-events-none'
+                                  : ''
+                              }`}
+                            >
+                              <Upload size={12} aria-hidden="true" />
+                              {isUploadingThis
+                                ? 'Mengunggah...'
+                                : item.logoUrl
+                                  ? 'Ganti Logo'
+                                  : 'Unggah Logo'}
+                            </label>
+                            {item.logoUrl && (
+                              <button
+                                type="button"
+                                onClick={() => handleRemoveRelatedLogo(idx)}
+                                aria-label={`Hapus logo ${item.label || `tautan ${idx + 1}`}`}
+                                className="inline-flex items-center gap-1 rounded-lg border border-red-200 bg-white px-2 py-1.5 text-[11px] font-semibold text-red-600 hover:bg-red-50 cursor-pointer min-h-[34px]"
+                              >
+                                <X size={12} aria-hidden="true" />
+                                Hapus Logo
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveRelatedLink(idx)}
+                          aria-label={`Hapus tautan ${item.label || idx + 1}`}
+                          className="grid size-9 shrink-0 place-items-center rounded-lg border border-red-200 bg-white text-red-600 hover:bg-red-50 cursor-pointer"
+                        >
+                          <Trash2 size={14} aria-hidden="true" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          aria-label={`Nama lembaga tautan terkait ${idx + 1}`}
+                          value={item.label}
+                          onChange={(e) =>
+                            handleUpdateRelatedLink(
+                              idx,
+                              'label',
+                              e.target.value
+                            )
+                          }
+                          placeholder="Nama Lembaga"
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#172135] focus:border-[#159447] focus:outline-none focus:ring-2 focus:ring-[#159447]/20"
+                        />
+                        <input
+                          type="url"
+                          aria-label={`URL tujuan tautan terkait ${idx + 1}`}
+                          value={item.href}
+                          onChange={(e) =>
+                            handleUpdateRelatedLink(idx, 'href', e.target.value)
+                          }
+                          placeholder="https://..."
+                          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-[#172135] focus:border-[#159447] focus:outline-none focus:ring-2 focus:ring-[#159447]/20"
+                        />
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
 
             <div className="pt-3 border-t border-slate-100 space-y-3">
               <h3 className="text-sm font-bold text-[#172135]">
