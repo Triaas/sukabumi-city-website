@@ -16,6 +16,10 @@ export default async function AdminUsersPage() {
   const initialUsers = await getUsersList();
 
   return (
-    <UsersClient initialUsers={initialUsers} currentUserId={currentUser.id} />
+    <UsersClient
+      initialUsers={initialUsers}
+      currentUserId={currentUser.id}
+      currentUserIsPrimary={currentUser.isPrimary}
+    />
   );
 }

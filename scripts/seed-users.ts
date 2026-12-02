@@ -11,6 +11,7 @@ interface SeedAccount {
   email: string;
   password: string;
   role: 'SUPER_ADMIN' | 'ADMIN_BERITA' | 'REPORTER';
+  isPrimary?: boolean;
 }
 
 const INITIAL_ACCOUNTS: SeedAccount[] = [
@@ -19,6 +20,7 @@ const INITIAL_ACCOUNTS: SeedAccount[] = [
     email: 'superadmin@sukabumikota.go.id',
     password: 'AdminSukabumi123!',
     role: 'SUPER_ADMIN',
+    isPrimary: true,
   },
   {
     name: 'Admin Berita',
@@ -115,12 +117,25 @@ async function main(): Promise<void> {
     );
     const migrationSql = fs.readFileSync(migrationPath, 'utf-8');
 
+    const primaryMigrationPath = path.join(
+      process.cwd(),
+      'migrations',
+      '007_add_user_is_primary.sql'
+    );
+    const primaryMigrationSql = fs.readFileSync(primaryMigrationPath, 'utf-8');
+
     await client.query('BEGIN');
     await client.query(migrationSql);
+    await client.query(primaryMigrationSql);
 
     for (const account of INITIAL_ACCOUNTS) {
-      const existing = await client.query<{ id: number; password_hash: string }>(
-        `SELECT id, password_hash
+      const isPrimary = Boolean(account.isPrimary);
+      const existing = await client.query<{
+        id: number;
+        password_hash: string;
+        is_primary: boolean;
+      }>(
+        `SELECT id, password_hash, is_primary
          FROM public.users
          WHERE LOWER(email) = LOWER($1)
          LIMIT 1`,
@@ -128,6 +143,15 @@ async function main(): Promise<void> {
       );
 
       if (existing.rows.length === 0) {
+        if (isPrimary) {
+          await client.query(
+            `UPDATE public.users
+             SET is_primary = FALSE,
+                 updated_at = NOW()
+             WHERE is_primary = TRUE`
+          );
+        }
+
         const passwordHash = await bcrypt.hash(account.password, SALT_ROUNDS);
         const inserted = await client.query<{ id: number }>(
           `INSERT INTO public.users (
@@ -135,13 +159,20 @@ async function main(): Promise<void> {
              email,
              password_hash,
              role,
+             is_primary,
              is_active,
              password_changed_at,
              must_change_password
            )
-           VALUES ($1, $2, $3, $4, TRUE, NOW(), FALSE)
+           VALUES ($1, $2, $3, $4, $5, TRUE, NOW(), FALSE)
            RETURNING id`,
-          [account.name, account.email.toLowerCase(), passwordHash, account.role]
+          [
+            account.name,
+            account.email.toLowerCase(),
+            passwordHash,
+            account.role,
+            isPrimary,
+          ]
         );
 
         const userId = inserted.rows[0].id;
@@ -155,18 +186,38 @@ async function main(): Promise<void> {
         const userId = existing.rows[0].id;
         let activeHash = existing.rows[0].password_hash;
 
+        if (isPrimary && !existing.rows[0].is_primary) {
+          await client.query(
+            `UPDATE public.users
+             SET is_primary = FALSE,
+                 updated_at = NOW()
+             WHERE is_primary = TRUE
+               AND id <> $1`,
+            [userId]
+          );
+        }
+
         if (forceReset) {
           activeHash = await bcrypt.hash(account.password, SALT_ROUNDS);
           await client.query(
             `UPDATE public.users
              SET password_hash = $1,
                  role = $2,
+                 is_primary = $3,
                  is_active = TRUE,
                  password_changed_at = NOW(),
                  must_change_password = FALSE,
                  updated_at = NOW()
-             WHERE id = $3`,
-            [activeHash, account.role, userId]
+             WHERE id = $4`,
+            [activeHash, account.role, isPrimary, userId]
+          );
+        } else if (isPrimary && !existing.rows[0].is_primary) {
+          await client.query(
+            `UPDATE public.users
+             SET is_primary = TRUE,
+                 updated_at = NOW()
+             WHERE id = $1`,
+            [userId]
           );
         }
 
@@ -205,7 +256,7 @@ async function main(): Promise<void> {
     }
 
     await client.query('COMMIT');
-    console.log('Migrasi 004/005 dan seed pengguna awal selesai.');
+    console.log('Migrasi 004/005/007 dan seed pengguna awal selesai.');
   } catch (error) {
     await client.query('ROLLBACK');
     console.error('Gagal menjalankan migrasi atau seed pengguna:', error);

@@ -533,3 +533,187 @@ test.describe('3. Footer Tautan Terkait (Batas Maksimal 5)', () => {
     }
   })
 })
+
+// ============================================================================
+// 4. SKENARIO SUPER ADMIN UTAMA VS SUPER ADMIN 2 & KONFIRMASI SANDI
+// ============================================================================
+test.describe('4. Super Admin Utama vs Super Admin 2 & Konfirmasi Sandi', () => {
+  test.use({ storageState: { cookies: [], origins: [] } })
+
+  const secondarySuperAdminEmail = 'e2e.superadmin2@sukabumikota.go.id'
+
+  async function cleanupSecondarySuperAdmin(): Promise<void> {
+    const pool = createPgPool()
+    try {
+      await pool.query(
+        'DELETE FROM public.users WHERE LOWER(email) = LOWER($1)',
+        [secondarySuperAdminEmail]
+      )
+    } finally {
+      await pool.end()
+    }
+  }
+
+  test.beforeAll(async () => {
+    await cleanupSecondarySuperAdmin()
+  })
+
+  test.afterAll(async () => {
+    await cleanupSecondarySuperAdmin()
+  })
+
+  test('Super Admin Utama wajib re-auth saat buat Super Admin 2, dan Super Admin 2 tidak bisa mengelola Super Admin Utama', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000)
+    await cleanupSecondarySuperAdmin()
+
+    try {
+      // Login sebagai Super Admin Utama
+      await page.goto('/login')
+      await page.locator('#login-email').fill('superadmin@sukabumikota.go.id')
+      await page.locator('#login-password').fill('AdminSukabumi123!')
+      await page.getByRole('button', { name: 'Masuk ke Portal' }).click()
+      await expect(page).toHaveURL(/\/admin$/)
+
+      await page.goto('/admin/users')
+      await expect(
+        page.getByRole('heading', { name: 'Manajemen User' })
+      ).toBeVisible()
+
+      const primaryRowAsPrimary = page.locator('tbody tr', {
+        hasText: 'superadmin@sukabumikota.go.id',
+      })
+      await expect(primaryRowAsPrimary).toContainText('Utama')
+
+      await page.getByRole('button', { name: 'Tambah User Baru' }).click()
+      const createDialog = page.getByRole('dialog', {
+        name: 'Tambah User Baru',
+      })
+      await expect(createDialog).toBeVisible()
+
+      // Pastikan input konfirmasi sandi tidak tampil untuk role non-SUPER_ADMIN
+      await expect(
+        createDialog.locator('#create-admin-password')
+      ).toHaveCount(0)
+
+      await createDialog
+        .locator('#create-user-name')
+        .fill('Super Admin Cadangan E2E')
+      await createDialog
+        .locator('#create-user-email')
+        .fill(secondarySuperAdminEmail)
+      await createDialog
+        .locator('#create-user-role')
+        .selectOption('SUPER_ADMIN')
+      await createDialog
+        .locator('#create-user-password')
+        .fill('SandiCadangan123!')
+
+      const adminPasswordInput = createDialog.locator('#create-admin-password')
+      await expect(adminPasswordInput).toBeVisible()
+
+      // Uji gagal saat sandi konfirmasi salah
+      await adminPasswordInput.fill('SandiKonfirmasiSalah999!')
+      await createDialog.getByRole('button', { name: 'Simpan Akun' }).click()
+
+      await expect(createDialog.locator('[role="alert"]')).toContainText(
+        /tidak sesuai/i
+      )
+      await expect(createDialog).toBeVisible()
+
+      // Uji berhasil saat sandi konfirmasi benar
+      await adminPasswordInput.fill('AdminSukabumi123!')
+      await createDialog.getByRole('button', { name: 'Simpan Akun' }).click()
+
+      const createdDialog = page.getByRole('dialog', {
+        name: 'Akun Baru Berhasil Dibuat',
+      })
+      await expect(createdDialog).toBeVisible({ timeout: 15_000 })
+      await expect(async () => {
+        if (await createdDialog.isVisible()) {
+          await createdDialog.getByRole('button', { name: 'Selesai' }).click()
+        }
+        await expect(createdDialog).toBeHidden({ timeout: 2000 })
+      }).toPass({ timeout: 10_000 })
+
+      const secondaryRow = page.locator('tbody tr', {
+        hasText: secondarySuperAdminEmail,
+      })
+      await expect(secondaryRow).toBeVisible()
+      await expect(secondaryRow).not.toContainText('Utama')
+
+      // Keluar dari Super Admin Utama dan masuk sebagai Super Admin 2
+      await page.locator('aside button[aria-haspopup="menu"]').click()
+      await page.getByRole('menuitem', { name: 'Keluar' }).click()
+      await expect(page).toHaveURL(/\/login(\?.*)?$/)
+
+      await page.locator('#login-email').fill(secondarySuperAdminEmail)
+      await page.locator('#login-password').fill('SandiCadangan123!')
+      await page.getByRole('button', { name: 'Masuk ke Portal' }).click()
+
+      // Lewati halaman wajib ganti kata sandi
+      await expect(page).toHaveURL(/\/ganti-sandi-wajib$/)
+      await page.locator('#force-current-password').fill('SandiCadangan123!')
+      await page.locator('#force-new-password').fill('SandiBaruAdmin2Valid456!')
+      await page
+        .locator('#force-confirm-password')
+        .fill('SandiBaruAdmin2Valid456!')
+      await page
+        .getByRole('button', { name: 'Simpan Kata Sandi Baru' })
+        .click()
+      await expect(page).toHaveURL(/\/admin$/)
+
+      // Buka /admin/users sebagai Super Admin 2
+      await page.goto('/admin/users')
+      await expect(
+        page.getByRole('heading', { name: 'Manajemen User' })
+      ).toBeVisible()
+
+      // Verifikasi badge Utama tampil di baris Super Admin Utama
+      const primaryRowAsSecondary = page.locator('tbody tr', {
+        hasText: 'superadmin@sukabumikota.go.id',
+      })
+      await expect(primaryRowAsSecondary).toBeVisible()
+      await expect(primaryRowAsSecondary).toContainText('Utama')
+
+      // Verifikasi seluruh tombol aksi pada baris Super Admin Utama nonaktif dengan title pelindung
+      const expectedTitle = 'Hanya dapat dikelola oleh Super Admin Utama'
+      const editBtn = primaryRowAsSecondary.getByRole('button', {
+        name: /^Edit akun /i,
+      })
+      const resetBtn = primaryRowAsSecondary.getByRole('button', {
+        name: /^Reset sandi akun /i,
+      })
+      const toggleBtn = primaryRowAsSecondary.getByRole('button', {
+        name: /^(Nonaktifkan|Aktifkan) akun /i,
+      })
+      const deleteBtn = primaryRowAsSecondary.getByRole('button', {
+        name: /^Hapus akun /i,
+      })
+
+      await expect(editBtn).toBeDisabled()
+      await expect(editBtn).toHaveAttribute('title', expectedTitle)
+      await expect(resetBtn).toBeDisabled()
+      await expect(resetBtn).toHaveAttribute('title', expectedTitle)
+      await expect(toggleBtn).toBeDisabled()
+      await expect(toggleBtn).toHaveAttribute('title', expectedTitle)
+      await expect(deleteBtn).toBeDisabled()
+      await expect(deleteBtn).toHaveAttribute('title', expectedTitle)
+
+      // Verifikasi opsi SUPER_ADMIN tidak tersedia di modal Tambah User untuk Super Admin 2
+      await page.getByRole('button', { name: 'Tambah User Baru' }).click()
+      const addDialogSecondary = page.getByRole('dialog', {
+        name: 'Tambah User Baru',
+      })
+      await expect(addDialogSecondary).toBeVisible()
+      await expect(
+        addDialogSecondary.locator('#create-user-role option[value="SUPER_ADMIN"]')
+      ).toHaveCount(0)
+      await addDialogSecondary.getByRole('button', { name: 'Batal' }).click()
+      await expect(addDialogSecondary).toBeHidden()
+    } finally {
+      await cleanupSecondarySuperAdmin()
+    }
+  })
+})

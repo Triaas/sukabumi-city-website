@@ -39,6 +39,7 @@ import {
 interface UsersClientProps {
   initialUsers: ManagedUserItem[];
   currentUserId: number;
+  currentUserIsPrimary: boolean;
 }
 
 type RoleFilterValue = 'ALL' | UserRole;
@@ -123,6 +124,7 @@ function getRoleBadgeClasses(role: UserRole): string {
 export default function UsersClient({
   initialUsers,
   currentUserId,
+  currentUserIsPrimary,
 }: UsersClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -152,6 +154,8 @@ export default function UsersClient({
   const [createRole, setCreateRole] = useState<UserRole>('REPORTER');
   const [createPassword, setCreatePassword] = useState('');
   const [showCreatePassword, setShowCreatePassword] = useState(false);
+  const [createAdminPassword, setCreateAdminPassword] = useState('');
+  const [showCreateAdminPassword, setShowCreateAdminPassword] = useState(false);
   const [createError, setCreateError] = useState<string | null>(null);
   const [createdSummary, setCreatedSummary] =
     useState<CreatedCredentialsSummary | null>(null);
@@ -160,6 +164,8 @@ export default function UsersClient({
   const [editName, setEditName] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editRole, setEditRole] = useState<UserRole>('REPORTER');
+  const [editAdminPassword, setEditAdminPassword] = useState('');
+  const [showEditAdminPassword, setShowEditAdminPassword] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
 
   const [resettingUser, setResettingUser] = useState<ManagedUserItem | null>(
@@ -186,6 +192,8 @@ export default function UsersClient({
     if (isPending && !createdSummary) return;
     setIsAddOpen(false);
     setCreatedSummary(null);
+    setCreateAdminPassword('');
+    setShowCreateAdminPassword(false);
     setCreateError(null);
     setCopiedKey(null);
   };
@@ -193,6 +201,8 @@ export default function UsersClient({
   const closeEditModal = () => {
     if (isPending) return;
     setEditingUser(null);
+    setEditAdminPassword('');
+    setShowEditAdminPassword(false);
     setEditError(null);
   };
 
@@ -336,12 +346,19 @@ export default function UsersClient({
     statusFilterOptions.find((opt) => opt.value === statusFilter) ||
     statusFilterOptions[0];
 
+  const isProtectedSuperAdminRow = (user: ManagedUserItem) =>
+    !currentUserIsPrimary &&
+    user.role === 'SUPER_ADMIN' &&
+    user.id !== currentUserId;
+
   const openAddModal = () => {
     setCreateName('');
     setCreateEmail('');
     setCreateRole('REPORTER');
     setCreatePassword('');
     setShowCreatePassword(false);
+    setCreateAdminPassword('');
+    setShowCreateAdminPassword(false);
     setCreateError(null);
     setCreatedSummary(null);
     setCopiedKey(null);
@@ -349,14 +366,18 @@ export default function UsersClient({
   };
 
   const openEditModal = (user: ManagedUserItem) => {
+    if (isProtectedSuperAdminRow(user)) return;
     setEditName(user.name);
     setEditEmail(user.email);
     setEditRole(user.role);
+    setEditAdminPassword('');
+    setShowEditAdminPassword(false);
     setEditError(null);
     setEditingUser(user);
   };
 
   const openResetModal = (user: ManagedUserItem) => {
+    if (!currentUserIsPrimary && user.role === 'SUPER_ADMIN') return;
     setResetPassword('');
     setShowResetPassword(false);
     setResetError(null);
@@ -366,7 +387,13 @@ export default function UsersClient({
   };
 
   const openToggleModal = (user: ManagedUserItem) => {
-    if (user.id === currentUserId) return;
+    if (
+      user.id === currentUserId ||
+      user.isPrimary ||
+      isProtectedSuperAdminRow(user)
+    ) {
+      return;
+    }
     setToggleError(null);
     setTogglingTarget({ user, nextIsActive: !user.isActive });
   };
@@ -424,6 +451,12 @@ export default function UsersClient({
       setCreateError('Kata sandi sementara wajib diisi.');
       return;
     }
+    if (createRole === 'SUPER_ADMIN' && !createAdminPassword) {
+      setCreateError(
+        'Konfirmasi kata sandi Super Admin Utama wajib diisi.'
+      );
+      return;
+    }
 
     startTransition(async () => {
       const result = await createUserAction({
@@ -431,6 +464,8 @@ export default function UsersClient({
         email: trimmedEmail,
         role: createRole,
         temporaryPassword: createPassword,
+        adminPassword:
+          createRole === 'SUPER_ADMIN' ? createAdminPassword : undefined,
       });
 
       if (!result.success || !result.data) {
@@ -439,6 +474,8 @@ export default function UsersClient({
       }
 
       setUsers((prev) => [...prev, result.data!]);
+      setCreateAdminPassword('');
+      setShowCreateAdminPassword(false);
       setCreatedSummary({
         name: result.data.name,
         email: result.data.email,
@@ -460,6 +497,8 @@ export default function UsersClient({
 
     const trimmedName = editName.trim();
     const trimmedEmail = editEmail.trim().toLowerCase();
+    const isPromotingToSuperAdmin =
+      editingUser.role !== 'SUPER_ADMIN' && editRole === 'SUPER_ADMIN';
 
     if (!trimmedName) {
       setEditError('Nama lengkap wajib diisi.');
@@ -469,6 +508,12 @@ export default function UsersClient({
       setEditError('Alamat email wajib diisi.');
       return;
     }
+    if (isPromotingToSuperAdmin && !editAdminPassword) {
+      setEditError(
+        'Konfirmasi kata sandi Super Admin Utama wajib diisi.'
+      );
+      return;
+    }
 
     startTransition(async () => {
       const result = await updateUserAction({
@@ -476,6 +521,7 @@ export default function UsersClient({
         name: trimmedName,
         email: trimmedEmail,
         role: editRole,
+        adminPassword: isPromotingToSuperAdmin ? editAdminPassword : undefined,
       });
 
       if (!result.success || !result.data) {
@@ -487,6 +533,8 @@ export default function UsersClient({
         prev.map((item) => (item.id === result.data!.id ? result.data! : item))
       );
       setEditingUser(null);
+      setEditAdminPassword('');
+      setShowEditAdminPassword(false);
       setToast({
         type: 'success',
         message: `Data akun ${result.data.name} berhasil diperbarui.`,
@@ -572,7 +620,13 @@ export default function UsersClient({
   };
 
   const openDeleteModal = (user: ManagedUserItem) => {
-    if (user.id === currentUserId) return;
+    if (
+      user.id === currentUserId ||
+      user.isPrimary ||
+      isProtectedSuperAdminRow(user)
+    ) {
+      return;
+    }
     setDeleteError(null);
     setDeletingUser(user);
   };
@@ -927,6 +981,16 @@ export default function UsersClient({
               <tbody className="grid grid-cols-1 md:grid-cols-2 xl:table-row-group gap-3 p-4 xl:p-0 xl:divide-y xl:divide-slate-100 text-xs sm:text-sm text-[#172135]">
                 {paginatedUsers.map((user) => {
                   const isSelf = user.id === currentUserId;
+                  const isLockedSuperAdminRow = isProtectedSuperAdminRow(user);
+                  const lockTooltip =
+                    'Hanya dapat dikelola oleh Super Admin Utama';
+                  const isResetDisabled =
+                    isLockedSuperAdminRow ||
+                    (!currentUserIsPrimary && user.role === 'SUPER_ADMIN');
+                  const isToggleDisabled =
+                    isSelf || user.isPrimary || isLockedSuperAdminRow;
+                  const isDeleteDisabled =
+                    isSelf || user.isPrimary || isLockedSuperAdminRow;
 
                   return (
                     <tr
@@ -954,13 +1018,20 @@ export default function UsersClient({
                           <span className="text-xs font-semibold text-[#566276] xl:hidden">
                             Jabatan
                           </span>
-                          <span
-                            className={`inline-flex items-center px-2.5 py-1 rounded-lg border text-xs font-semibold whitespace-nowrap ${getRoleBadgeClasses(
-                              user.role
-                            )}`}
-                          >
-                            {ROLE_LABELS[user.role]}
-                          </span>
+                          <div className="flex flex-wrap items-center justify-end xl:justify-start gap-1.5">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-1 rounded-lg border text-xs font-semibold whitespace-nowrap ${getRoleBadgeClasses(
+                                user.role
+                              )}`}
+                            >
+                              {ROLE_LABELS[user.role]}
+                            </span>
+                            {user.isPrimary && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-[#12803d] text-white text-[11px] font-bold whitespace-nowrap">
+                                Utama
+                              </span>
+                            )}
+                          </div>
                         </div>
                       </td>
 
@@ -1019,9 +1090,19 @@ export default function UsersClient({
                         <div className="flex flex-wrap items-center justify-end gap-2">
                           <button
                             type="button"
+                            disabled={isLockedSuperAdminRow}
                             onClick={() => openEditModal(user)}
+                            title={
+                              isLockedSuperAdminRow
+                                ? lockTooltip
+                                : `Edit akun ${user.name}`
+                            }
                             aria-label={`Edit akun ${user.name}`}
-                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 hover:border-slate-400 active:bg-slate-200/70 text-xs font-semibold text-[#172135] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] motion-reduce:transition-none"
+                            className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] motion-reduce:transition-none ${
+                              isLockedSuperAdminRow
+                                ? 'border-slate-200 bg-slate-100 text-[#566276] opacity-60 cursor-not-allowed'
+                                : 'border-slate-300 bg-white hover:bg-slate-100 hover:border-slate-400 active:bg-slate-200/70 text-[#172135] cursor-pointer'
+                            }`}
                           >
                             <Pencil size={14} aria-hidden="true" />
                             <span>Edit</span>
@@ -1029,9 +1110,21 @@ export default function UsersClient({
 
                           <button
                             type="button"
+                            disabled={isResetDisabled}
                             onClick={() => openResetModal(user)}
+                            title={
+                              isLockedSuperAdminRow
+                                ? lockTooltip
+                                : isResetDisabled
+                                ? 'Gunakan menu Profil untuk mengganti kata sandi akun Anda'
+                                : `Reset sandi akun ${user.name}`
+                            }
                             aria-label={`Reset sandi akun ${user.name}`}
-                            className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 active:bg-amber-200/70 text-xs font-semibold text-amber-950 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] motion-reduce:transition-none"
+                            className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] motion-reduce:transition-none ${
+                              isResetDisabled
+                                ? 'border-slate-200 bg-slate-100 text-[#566276] opacity-60 cursor-not-allowed'
+                                : 'border-amber-300 bg-amber-50 hover:bg-amber-100 active:bg-amber-200/70 text-amber-950 cursor-pointer'
+                            }`}
                           >
                             <KeyRound size={14} aria-hidden="true" />
                             <span>Reset Sandi</span>
@@ -1039,11 +1132,15 @@ export default function UsersClient({
 
                           <button
                             type="button"
-                            disabled={isSelf}
+                            disabled={isToggleDisabled}
                             onClick={() => openToggleModal(user)}
                             title={
-                              isSelf
+                              isLockedSuperAdminRow
+                                ? lockTooltip
+                                : isSelf
                                 ? 'Akun yang sedang digunakan tidak dapat dinonaktifkan'
+                                : user.isPrimary
+                                ? 'Akun Super Admin Utama tidak dapat dinonaktifkan'
                                 : user.isActive
                                 ? `Nonaktifkan akun ${user.name}`
                                 : `Aktifkan akun ${user.name}`
@@ -1054,7 +1151,7 @@ export default function UsersClient({
                                 : `Aktifkan akun ${user.name}`
                             }
                             className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] motion-reduce:transition-none ${
-                              isSelf
+                              isToggleDisabled
                                 ? 'border-slate-200 bg-slate-100 text-[#566276] opacity-60 cursor-not-allowed'
                                 : user.isActive
                                 ? 'border-red-200 bg-red-50 hover:bg-red-100 active:bg-red-200/70 text-red-800 cursor-pointer'
@@ -1076,16 +1173,20 @@ export default function UsersClient({
 
                           <button
                             type="button"
-                            disabled={isSelf}
+                            disabled={isDeleteDisabled}
                             onClick={() => openDeleteModal(user)}
                             title={
-                              isSelf
+                              isLockedSuperAdminRow
+                                ? lockTooltip
+                                : isSelf
                                 ? 'Akun yang sedang digunakan tidak dapat dihapus'
+                                : user.isPrimary
+                                ? 'Akun Super Admin Utama tidak dapat dihapus'
                                 : `Hapus akun ${user.name}`
                             }
                             aria-label={`Hapus akun ${user.name}`}
                             className={`inline-flex items-center justify-center gap-1.5 min-h-[44px] px-3 py-2 rounded-xl border text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] motion-reduce:transition-none ${
-                              isSelf
+                              isDeleteDisabled
                                 ? 'border-slate-200 bg-slate-100 text-[#566276] opacity-60 cursor-not-allowed'
                                 : 'border-red-200 bg-red-50 text-red-700 hover:bg-red-100 active:bg-red-200/70 cursor-pointer'
                             }`}
@@ -1329,14 +1430,22 @@ export default function UsersClient({
                       id="create-user-role"
                       disabled={isPending}
                       value={createRole}
-                      onChange={(e) =>
-                        setCreateRole(e.target.value as UserRole)
-                      }
+                      onChange={(e) => {
+                        const nextRole = e.target.value as UserRole;
+                        setCreateRole(nextRole);
+                        if (nextRole !== 'SUPER_ADMIN') {
+                          setCreateAdminPassword('');
+                          setShowCreateAdminPassword(false);
+                        }
+                        if (createError) setCreateError(null);
+                      }}
                       className="w-full min-h-[44px] appearance-none rounded-xl border border-slate-300 bg-white pl-3.5 pr-10 py-2.5 text-sm font-medium text-[#172135] hover:border-slate-400 focus:outline-none focus:border-[#159447] focus:ring-2 focus:ring-[#159447]/25 cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-100 motion-reduce:transition-none"
                     >
                       <option value="REPORTER">Reporter</option>
                       <option value="ADMIN_BERITA">Admin Berita</option>
-                      <option value="SUPER_ADMIN">Super Admin</option>
+                      {currentUserIsPrimary && (
+                        <option value="SUPER_ADMIN">Super Admin</option>
+                      )}
                     </select>
                     <ChevronDown
                       size={16}
@@ -1405,6 +1514,60 @@ export default function UsersClient({
                     </button>
                   </div>
                 </div>
+
+                {currentUserIsPrimary && createRole === 'SUPER_ADMIN' && (
+                  <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50/70 p-4">
+                    <p className="text-xs text-amber-950 leading-relaxed">
+                      Anda akan membuat akun <strong>Super Admin</strong> baru.
+                      Masukkan kata sandi akun Super Admin Utama Anda untuk
+                      verifikasi keamanan.
+                    </p>
+                    <div>
+                      <label
+                        htmlFor="create-admin-password"
+                        className="block text-xs sm:text-sm font-semibold text-[#172135] mb-1.5"
+                      >
+                        Konfirmasi Kata Sandi Anda (Super Admin Utama)
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="create-admin-password"
+                          type={showCreateAdminPassword ? 'text' : 'password'}
+                          autoComplete="current-password"
+                          required
+                          disabled={isPending}
+                          value={createAdminPassword}
+                          onChange={(e) => {
+                            setCreateAdminPassword(e.target.value);
+                            if (createError) setCreateError(null);
+                          }}
+                          placeholder="Masukkan kata sandi Anda saat ini"
+                          className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white pl-3.5 pr-12 py-2.5 text-sm text-[#172135] placeholder:text-slate-400 hover:border-slate-400 focus:outline-none focus:border-[#159447] focus:ring-2 focus:ring-[#159447]/25 disabled:cursor-not-allowed disabled:bg-slate-100 motion-reduce:transition-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() =>
+                            setShowCreateAdminPassword((prev) => !prev)
+                          }
+                          aria-label={
+                            showCreateAdminPassword
+                              ? 'Sembunyikan kata sandi konfirmasi'
+                              : 'Tampilkan kata sandi konfirmasi'
+                          }
+                          aria-pressed={showCreateAdminPassword}
+                          className="absolute right-0.5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-lg flex items-center justify-center text-[#566276] hover:text-[#172135] hover:bg-slate-100 active:bg-slate-200/70 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] motion-reduce:transition-none"
+                        >
+                          {showCreateAdminPassword ? (
+                            <EyeOff size={18} aria-hidden="true" />
+                          ) : (
+                            <Eye size={18} aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
                 <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-2">
                   <button
@@ -1546,12 +1709,27 @@ export default function UsersClient({
                     id="edit-user-role"
                     disabled={isPending || editingUser.id === currentUserId}
                     value={editRole}
-                    onChange={(e) => setEditRole(e.target.value as UserRole)}
+                    onChange={(e) => {
+                      const nextRole = e.target.value as UserRole;
+                      setEditRole(nextRole);
+                      if (
+                        editingUser.role === 'SUPER_ADMIN' ||
+                        nextRole !== 'SUPER_ADMIN'
+                      ) {
+                        setEditAdminPassword('');
+                        setShowEditAdminPassword(false);
+                      }
+                      if (editError) setEditError(null);
+                    }}
                     className="w-full min-h-[44px] appearance-none rounded-xl border border-slate-300 bg-white pl-3.5 pr-10 py-2.5 text-sm font-medium text-[#172135] hover:border-slate-400 focus:outline-none focus:border-[#159447] focus:ring-2 focus:ring-[#159447]/25 cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-[#566276] motion-reduce:transition-none"
                   >
                     <option value="REPORTER">Reporter</option>
                     <option value="ADMIN_BERITA">Admin Berita</option>
-                    <option value="SUPER_ADMIN">Super Admin</option>
+                    {(currentUserIsPrimary ||
+                      editingUser.id === currentUserId ||
+                      editingUser.role === 'SUPER_ADMIN') && (
+                      <option value="SUPER_ADMIN">Super Admin</option>
+                    )}
                   </select>
                   <ChevronDown
                     size={16}
@@ -1571,6 +1749,62 @@ export default function UsersClient({
                   </p>
                 )}
               </div>
+
+              {currentUserIsPrimary &&
+                editingUser.role !== 'SUPER_ADMIN' &&
+                editRole === 'SUPER_ADMIN' && (
+                  <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50/70 p-4">
+                    <p className="text-xs text-amber-950 leading-relaxed">
+                      Anda akan mempromosikan akun ini menjadi{' '}
+                      <strong>Super Admin</strong>. Masukkan kata sandi akun
+                      Super Admin Utama Anda untuk verifikasi keamanan.
+                    </p>
+                    <div>
+                      <label
+                        htmlFor="edit-admin-password"
+                        className="block text-xs sm:text-sm font-semibold text-[#172135] mb-1.5"
+                      >
+                        Konfirmasi Kata Sandi Anda (Super Admin Utama)
+                      </label>
+                      <div className="relative">
+                        <input
+                          id="edit-admin-password"
+                          type={showEditAdminPassword ? 'text' : 'password'}
+                          autoComplete="current-password"
+                          required
+                          disabled={isPending}
+                          value={editAdminPassword}
+                          onChange={(e) => {
+                            setEditAdminPassword(e.target.value);
+                            if (editError) setEditError(null);
+                          }}
+                          placeholder="Masukkan kata sandi Anda saat ini"
+                          className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white pl-3.5 pr-12 py-2.5 text-sm text-[#172135] placeholder:text-slate-400 hover:border-slate-400 focus:outline-none focus:border-[#159447] focus:ring-2 focus:ring-[#159447]/25 disabled:cursor-not-allowed disabled:bg-slate-100 motion-reduce:transition-none"
+                        />
+                        <button
+                          type="button"
+                          disabled={isPending}
+                          onClick={() =>
+                            setShowEditAdminPassword((prev) => !prev)
+                          }
+                          aria-label={
+                            showEditAdminPassword
+                              ? 'Sembunyikan kata sandi konfirmasi'
+                              : 'Tampilkan kata sandi konfirmasi'
+                          }
+                          aria-pressed={showEditAdminPassword}
+                          className="absolute right-0.5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-lg flex items-center justify-center text-[#566276] hover:text-[#172135] hover:bg-slate-100 active:bg-slate-200/70 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] motion-reduce:transition-none"
+                        >
+                          {showEditAdminPassword ? (
+                            <EyeOff size={18} aria-hidden="true" />
+                          ) : (
+                            <Eye size={18} aria-hidden="true" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
 
               <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-2">
                 <button

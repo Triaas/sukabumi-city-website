@@ -9,6 +9,7 @@ import {
   requireRole,
   revokeUserSessions,
   validatePasswordStrength,
+  verifyPassword,
   type UserRole,
 } from '@/lib/auth';
 
@@ -17,6 +18,7 @@ export interface ManagedUserItem {
   name: string;
   email: string;
   role: UserRole;
+  isPrimary: boolean;
   isActive: boolean;
   passwordChangedAt: string;
   mustChangePassword: boolean;
@@ -36,6 +38,7 @@ interface UserRow {
   name: string;
   email: string;
   role: UserRole;
+  is_primary: boolean;
   is_active: boolean;
   password_changed_at: Date | string;
   must_change_password: boolean;
@@ -64,6 +67,7 @@ function mapUserRow(row: UserRow): ManagedUserItem {
     name: row.name,
     email: row.email,
     role: row.role,
+    isPrimary: Boolean(row.is_primary),
     isActive: Boolean(row.is_active),
     passwordChangedAt: toIsoTimestamp(row.password_changed_at),
     mustChangePassword: Boolean(row.must_change_password),
@@ -129,6 +133,49 @@ function isUniqueViolation(error: unknown): boolean {
   );
 }
 
+async function verifyPrimaryAdminPassword(
+  adminUserId: number,
+  adminPassword?: string
+): Promise<{ valid: boolean; error?: string }> {
+  if (!adminPassword) {
+    return {
+      valid: false,
+      error:
+        'Konfirmasi kata sandi Super Admin Utama wajib diisi untuk tindakan ini.',
+    };
+  }
+
+  const { rows } = await pool.query<{
+    password_hash: string;
+    is_active: boolean;
+    is_primary: boolean;
+  }>(
+    `SELECT password_hash, is_active, is_primary
+     FROM public.users
+     WHERE id = $1
+     LIMIT 1`,
+    [adminUserId]
+  );
+
+  const adminRow = rows[0];
+  if (!adminRow || !adminRow.is_active || !adminRow.is_primary) {
+    return {
+      valid: false,
+      error: 'Akses Super Admin Utama tidak valid.',
+    };
+  }
+
+  const matches = await verifyPassword(adminPassword, adminRow.password_hash);
+  if (!matches) {
+    return {
+      valid: false,
+      error: 'Kata sandi konfirmasi Super Admin Utama tidak sesuai.',
+    };
+  }
+
+  return { valid: true };
+}
+
 export async function getUsersList(): Promise<ManagedUserItem[]> {
   await requireRole(['SUPER_ADMIN']);
 
@@ -138,6 +185,7 @@ export async function getUsersList(): Promise<ManagedUserItem[]> {
        u.name,
        u.email,
        u.role,
+       u.is_primary,
        u.is_active,
        u.password_changed_at,
        u.must_change_password,
@@ -157,12 +205,30 @@ export async function createUserAction(input: {
   email: string;
   role: UserRole;
   temporaryPassword: string;
+  adminPassword?: string;
 }): Promise<UserActionResult<ManagedUserItem>> {
-  await requireRole(['SUPER_ADMIN']);
+  const currentUser = await requireRole(['SUPER_ADMIN']);
 
   const validated = validateNameAndEmail(input.name, input.email, input.role);
   if (!validated.valid) {
     return { success: false, error: validated.error };
+  }
+
+  if (input.role === 'SUPER_ADMIN') {
+    if (!currentUser.isPrimary) {
+      return {
+        success: false,
+        error: 'Hanya Super Admin Utama yang dapat membuat akun Super Admin.',
+      };
+    }
+
+    const reauth = await verifyPrimaryAdminPassword(
+      currentUser.id,
+      input.adminPassword
+    );
+    if (!reauth.valid) {
+      return { success: false, error: reauth.error };
+    }
   }
 
   const temporaryPassword = input.temporaryPassword || '';
@@ -198,18 +264,20 @@ export async function createUserAction(input: {
          email,
          password_hash,
          role,
+         is_primary,
          is_active,
          password_changed_at,
          must_change_password,
          created_at,
          updated_at
        )
-       VALUES ($1, $2, $3, $4, TRUE, NOW(), TRUE, NOW(), NOW())
+       VALUES ($1, $2, $3, $4, FALSE, TRUE, NOW(), TRUE, NOW(), NOW())
        RETURNING
          id,
          name,
          email,
          role,
+         is_primary,
          is_active,
          password_changed_at,
          must_change_password,
@@ -255,6 +323,7 @@ export async function updateUserAction(input: {
   name: string;
   email: string;
   role: UserRole;
+  adminPassword?: string;
 }): Promise<UserActionResult<ManagedUserItem>> {
   const currentUser = await requireRole(['SUPER_ADMIN']);
 
@@ -269,8 +338,12 @@ export async function updateUserAction(input: {
   }
 
   try {
-    const targetRes = await pool.query<{ id: number; role: UserRole }>(
-      `SELECT id, role
+    const targetRes = await pool.query<{
+      id: number;
+      role: UserRole;
+      is_primary: boolean;
+    }>(
+      `SELECT id, role, is_primary
        FROM public.users
        WHERE id = $1
        LIMIT 1`,
@@ -282,11 +355,46 @@ export async function updateUserAction(input: {
       return { success: false, error: 'Akun pengguna tidak ditemukan.' };
     }
 
-    if (userId === currentUser.id && input.role !== targetUser.role) {
+    const isSelf = Number(targetUser.id) === currentUser.id;
+    const isPromotingToSuperAdmin =
+      targetUser.role !== 'SUPER_ADMIN' && input.role === 'SUPER_ADMIN';
+
+    if (isSelf && input.role !== targetUser.role) {
       return {
         success: false,
         error: 'Anda tidak dapat mengubah jabatan akun yang sedang Anda gunakan.',
       };
+    }
+
+    if (targetUser.is_primary && input.role !== 'SUPER_ADMIN') {
+      return {
+        success: false,
+        error: 'Jabatan Super Admin Utama tidak dapat diturunkan.',
+      };
+    }
+
+    if (
+      ((targetUser.role === 'SUPER_ADMIN' || targetUser.is_primary) && !isSelf) ||
+      isPromotingToSuperAdmin
+    ) {
+      if (!currentUser.isPrimary) {
+        return {
+          success: false,
+          error: isPromotingToSuperAdmin
+            ? 'Hanya Super Admin Utama yang dapat menetapkan jabatan Super Admin.'
+            : 'Hanya Super Admin Utama yang dapat mengelola akun Super Admin.',
+        };
+      }
+    }
+
+    if (isPromotingToSuperAdmin) {
+      const reauth = await verifyPrimaryAdminPassword(
+        currentUser.id,
+        input.adminPassword
+      );
+      if (!reauth.valid) {
+        return { success: false, error: reauth.error };
+      }
     }
 
     const duplicateEmail = await pool.query<{ id: number }>(
@@ -317,6 +425,7 @@ export async function updateUserAction(input: {
          name,
          email,
          role,
+         is_primary,
          is_active,
          password_changed_at,
          must_change_password,
@@ -331,7 +440,7 @@ export async function updateUserAction(input: {
     }
 
     // Cabut sesi aktif jika jabatan akun lain berubah agar hak akses baru langsung berlaku saat login ulang.
-    if (userId !== currentUser.id && targetUser.role !== input.role) {
+    if (!isSelf && targetUser.role !== input.role) {
       await revokeUserSessions(userId);
     }
 
@@ -380,16 +489,49 @@ export async function toggleUserStatusAction(input: {
   }
 
   try {
+    const targetRes = await pool.query<{
+      id: number;
+      role: UserRole;
+      is_primary: boolean;
+    }>(
+      `SELECT id, role, is_primary
+       FROM public.users
+       WHERE id = $1
+       LIMIT 1`,
+      [userId]
+    );
+
+    const targetUser = targetRes.rows[0];
+    if (!targetUser) {
+      return { success: false, error: 'Akun pengguna tidak ditemukan.' };
+    }
+
+    if (targetUser.is_primary) {
+      return {
+        success: false,
+        error: 'Akun Super Admin Utama tidak dapat dinonaktifkan.',
+      };
+    }
+
+    if (targetUser.role === 'SUPER_ADMIN' && !currentUser.isPrimary) {
+      return {
+        success: false,
+        error: 'Hanya Super Admin Utama yang dapat mengubah status akun Super Admin.',
+      };
+    }
+
     const updatedRes = await pool.query<UserRow>(
       `UPDATE public.users
        SET is_active = $1,
            updated_at = NOW()
        WHERE id = $2
+         AND is_primary = FALSE
        RETURNING
          id,
          name,
          email,
          role,
+         is_primary,
          is_active,
          password_changed_at,
          must_change_password,
@@ -426,7 +568,7 @@ export async function resetUserPasswordAction(input: {
   userId: number;
   temporaryPassword: string;
 }): Promise<UserActionResult> {
-  await requireRole(['SUPER_ADMIN']);
+  const currentUser = await requireRole(['SUPER_ADMIN']);
 
   const userId = Number(input.userId);
   if (!Number.isInteger(userId) || userId <= 0) {
@@ -440,13 +582,32 @@ export async function resetUserPasswordAction(input: {
   }
 
   try {
-    const targetRes = await pool.query<{ id: number }>(
-      `SELECT id FROM public.users WHERE id = $1 LIMIT 1`,
+    const targetRes = await pool.query<{
+      id: number;
+      role: UserRole;
+      is_primary: boolean;
+    }>(
+      `SELECT id, role, is_primary
+       FROM public.users
+       WHERE id = $1
+       LIMIT 1`,
       [userId]
     );
 
-    if (targetRes.rows.length === 0) {
+    const targetUser = targetRes.rows[0];
+    if (!targetUser) {
       return { success: false, error: 'Akun pengguna tidak ditemukan.' };
+    }
+
+    if (
+      (targetUser.role === 'SUPER_ADMIN' || targetUser.is_primary) &&
+      !currentUser.isPrimary
+    ) {
+      return {
+        success: false,
+        error:
+          'Hanya Super Admin Utama yang dapat mereset kata sandi akun Super Admin.',
+      };
     }
 
     const reused = await isPasswordReused(userId, temporaryPassword);
@@ -519,9 +680,41 @@ export async function deleteUserAction(input: {
   }
 
   try {
+    const targetRes = await pool.query<{
+      id: number;
+      role: UserRole;
+      is_primary: boolean;
+    }>(
+      `SELECT id, role, is_primary
+       FROM public.users
+       WHERE id = $1
+       LIMIT 1`,
+      [userId]
+    );
+
+    const targetUser = targetRes.rows[0];
+    if (!targetUser) {
+      return { success: false, error: 'Akun pengguna tidak ditemukan.' };
+    }
+
+    if (targetUser.is_primary) {
+      return {
+        success: false,
+        error: 'Akun Super Admin Utama tidak dapat dihapus.',
+      };
+    }
+
+    if (targetUser.role === 'SUPER_ADMIN' && !currentUser.isPrimary) {
+      return {
+        success: false,
+        error: 'Hanya Super Admin Utama yang dapat menghapus akun Super Admin.',
+      };
+    }
+
     const deletedRes = await pool.query<{ id: number }>(
       `DELETE FROM public.users
        WHERE id = $1
+         AND is_primary = FALSE
        RETURNING id`,
       [userId]
     );

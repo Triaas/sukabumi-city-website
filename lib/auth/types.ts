@@ -7,6 +7,7 @@ export interface AuthUser {
   name: string;
   email: string;
   role: UserRole;
+  isPrimary: boolean;
   isActive: boolean;
   passwordChangedAt: Date;
   mustChangePassword: boolean;
