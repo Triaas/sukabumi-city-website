@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState, useTransition } from 'react';
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
@@ -152,6 +152,10 @@ export default function UsersClient({
   const [createName, setCreateName] = useState('');
   const [createEmail, setCreateEmail] = useState('');
   const [createRole, setCreateRole] = useState<UserRole>('REPORTER');
+  const [isCreateRoleOpen, setIsCreateRoleOpen] = useState(false);
+  const createRoleDropdownRef = useRef<HTMLDivElement | null>(null);
+  const createRoleTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const createRoleOptionRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const [createPassword, setCreatePassword] = useState('');
   const [showCreatePassword, setShowCreatePassword] = useState(false);
   const [createAdminPassword, setCreateAdminPassword] = useState('');
@@ -191,6 +195,7 @@ export default function UsersClient({
   const closeAddModal = () => {
     if (isPending && !createdSummary) return;
     setIsAddOpen(false);
+    setIsCreateRoleOpen(false);
     setCreatedSummary(null);
     setCreateAdminPassword('');
     setShowCreateAdminPassword(false);
@@ -238,6 +243,11 @@ export default function UsersClient({
       } else if (editingUser) {
         closeEditModal();
       } else if (isAddOpen) {
+        if (isCreateRoleOpen) {
+          setIsCreateRoleOpen(false);
+          createRoleTriggerRef.current?.focus();
+          return;
+        }
         closeAddModal();
       } else if (isRoleOpen || isStatusOpen) {
         setIsRoleOpen(false);
@@ -254,9 +264,27 @@ export default function UsersClient({
     resettingUser,
     editingUser,
     isAddOpen,
+    isCreateRoleOpen,
     isRoleOpen,
     isStatusOpen,
   ]);
+
+  useEffect(() => {
+    if (!isCreateRoleOpen) return;
+
+    const handlePointerDownOutside = (event: MouseEvent) => {
+      if (
+        createRoleDropdownRef.current &&
+        !createRoleDropdownRef.current.contains(event.target as Node)
+      ) {
+        setIsCreateRoleOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDownOutside);
+    return () =>
+      document.removeEventListener('mousedown', handlePointerDownOutside);
+  }, [isCreateRoleOpen]);
 
   const summaryCounts = useMemo(() => {
     let activeCount = 0;
@@ -346,6 +374,37 @@ export default function UsersClient({
     statusFilterOptions.find((opt) => opt.value === statusFilter) ||
     statusFilterOptions[0];
 
+  const createRoleOptions: { label: string; value: UserRole }[] = [
+    { label: 'Reporter', value: 'REPORTER' },
+    { label: 'Admin Berita', value: 'ADMIN_BERITA' },
+    ...(currentUserIsPrimary
+      ? [{ label: 'Super Admin', value: 'SUPER_ADMIN' as UserRole }]
+      : []),
+  ];
+
+  const currentCreateRoleOption =
+    createRoleOptions.find((opt) => opt.value === createRole) ||
+    createRoleOptions[0];
+
+  const selectCreateRole = (nextRole: UserRole) => {
+    setCreateRole(nextRole);
+    if (nextRole !== 'SUPER_ADMIN') {
+      setCreateAdminPassword('');
+      setShowCreateAdminPassword(false);
+    }
+    if (createError) setCreateError(null);
+    setIsCreateRoleOpen(false);
+    createRoleTriggerRef.current?.focus();
+  };
+
+  const focusCreateRoleOption = (index: number) => {
+    const boundedIndex = Math.max(
+      0,
+      Math.min(index, createRoleOptions.length - 1)
+    );
+    createRoleOptionRefs.current[boundedIndex]?.focus();
+  };
+
   const isProtectedSuperAdminRow = (user: ManagedUserItem) =>
     !currentUserIsPrimary &&
     user.role === 'SUPER_ADMIN' &&
@@ -355,6 +414,7 @@ export default function UsersClient({
     setCreateName('');
     setCreateEmail('');
     setCreateRole('REPORTER');
+    setIsCreateRoleOpen(false);
     setCreatePassword('');
     setShowCreatePassword(false);
     setCreateAdminPassword('');
@@ -435,6 +495,7 @@ export default function UsersClient({
   const handleCreateSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setCreateError(null);
+    setIsCreateRoleOpen(false);
 
     const trimmedName = createName.trim();
     const trimmedEmail = createEmail.trim().toLowerCase();
@@ -1251,7 +1312,12 @@ export default function UsersClient({
       {isAddOpen && (
         <div
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) closeAddModal();
+            if (e.target !== e.currentTarget) return;
+            if (isCreateRoleOpen) {
+              setIsCreateRoleOpen(false);
+              return;
+            }
+            closeAddModal();
           }}
           className="fixed inset-0 z-50 bg-slate-900/45 flex items-center justify-center p-4"
         >
@@ -1420,38 +1486,116 @@ export default function UsersClient({
 
                 <div>
                   <label
+                    id="create-user-role-label"
                     htmlFor="create-user-role"
                     className="block text-xs sm:text-sm font-semibold text-[#172135] mb-1.5"
                   >
                     Jabatan
                   </label>
-                  <div className="relative">
-                    <select
+                  <div ref={createRoleDropdownRef} className="relative">
+                    <button
+                      ref={createRoleTriggerRef}
                       id="create-user-role"
+                      type="button"
                       disabled={isPending}
-                      value={createRole}
-                      onChange={(e) => {
-                        const nextRole = e.target.value as UserRole;
-                        setCreateRole(nextRole);
-                        if (nextRole !== 'SUPER_ADMIN') {
-                          setCreateAdminPassword('');
-                          setShowCreateAdminPassword(false);
+                      aria-haspopup="listbox"
+                      aria-expanded={isCreateRoleOpen}
+                      aria-labelledby="create-user-role-label create-user-role"
+                      onClick={() => setIsCreateRoleOpen((prev) => !prev)}
+                      onKeyDown={(e) => {
+                        if (isPending) return;
+                        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                          e.preventDefault();
+                          const selectedIndex = createRoleOptions.findIndex(
+                            (opt) => opt.value === createRole
+                          );
+                          const targetIndex =
+                            selectedIndex >= 0 ? selectedIndex : 0;
+                          setIsCreateRoleOpen(true);
+                          requestAnimationFrame(() =>
+                            focusCreateRoleOption(targetIndex)
+                          );
+                        } else if (e.key === 'Escape' && isCreateRoleOpen) {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setIsCreateRoleOpen(false);
                         }
-                        if (createError) setCreateError(null);
                       }}
-                      className="w-full min-h-[44px] appearance-none rounded-xl border border-slate-300 bg-white pl-3.5 pr-10 py-2.5 text-sm font-medium text-[#172135] hover:border-slate-400 focus:outline-none focus:border-[#159447] focus:ring-2 focus:ring-[#159447]/25 cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-100 motion-reduce:transition-none"
+                      className={`w-full min-h-[44px] flex items-center justify-between gap-3 rounded-xl border bg-white px-3.5 py-2.5 text-sm font-medium text-[#172135] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-[#566276] focus-visible:outline-none motion-reduce:transition-none ${
+                        isCreateRoleOpen
+                          ? 'border-[#159447] ring-2 ring-[#159447]/25'
+                          : 'border-slate-300 hover:border-[#159447] focus-visible:border-[#159447] focus-visible:ring-2 focus-visible:ring-[#159447]/25'
+                      }`}
                     >
-                      <option value="REPORTER">Reporter</option>
-                      <option value="ADMIN_BERITA">Admin Berita</option>
-                      {currentUserIsPrimary && (
-                        <option value="SUPER_ADMIN">Super Admin</option>
-                      )}
-                    </select>
-                    <ChevronDown
-                      size={16}
-                      aria-hidden="true"
-                      className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[#566276] pointer-events-none"
-                    />
+                      <span className="truncate">
+                        {currentCreateRoleOption.label}
+                      </span>
+                      <ChevronDown
+                        size={16}
+                        aria-hidden="true"
+                        className={`shrink-0 text-[#566276] transition-transform duration-200 motion-reduce:transition-none ${
+                          isCreateRoleOpen ? 'rotate-180' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {isCreateRoleOpen && (
+                      <div
+                        role="listbox"
+                        aria-labelledby="create-user-role-label"
+                        className="absolute left-0 right-0 top-full mt-1.5 bg-white border border-slate-200 rounded-xl shadow-xl flex flex-col py-1.5 z-30"
+                      >
+                        {createRoleOptions.map((opt, index) => {
+                          const isSelected = createRole === opt.value;
+                          return (
+                            <button
+                              key={opt.value}
+                              ref={(el) => {
+                                createRoleOptionRefs.current[index] = el;
+                              }}
+                              type="button"
+                              role="option"
+                              aria-selected={isSelected}
+                              onClick={() => selectCreateRole(opt.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'ArrowDown') {
+                                  e.preventDefault();
+                                  focusCreateRoleOption(
+                                    (index + 1) % createRoleOptions.length
+                                  );
+                                } else if (e.key === 'ArrowUp') {
+                                  e.preventDefault();
+                                  focusCreateRoleOption(
+                                    (index - 1 + createRoleOptions.length) %
+                                      createRoleOptions.length
+                                  );
+                                } else if (e.key === 'Home') {
+                                  e.preventDefault();
+                                  focusCreateRoleOption(0);
+                                } else if (e.key === 'End') {
+                                  e.preventDefault();
+                                  focusCreateRoleOption(
+                                    createRoleOptions.length - 1
+                                  );
+                                } else if (e.key === 'Escape') {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  setIsCreateRoleOpen(false);
+                                  createRoleTriggerRef.current?.focus();
+                                }
+                              }}
+                              className={`w-full min-h-[44px] text-left px-4 py-2.5 text-sm font-semibold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#159447] motion-reduce:transition-none ${
+                                isSelected
+                                  ? 'text-[#12803d] bg-[#f0fdf4] border-l-4 border-[#12803d]'
+                                  : 'text-slate-600 hover:bg-slate-50 border-l-4 border-transparent hover:border-slate-300'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
                 </div>
 

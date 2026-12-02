@@ -165,9 +165,10 @@ test.describe('Autentikasi, RBAC, Wajib Ganti Sandi, dan Manajemen User', () => 
 
       await createDialog.locator('#create-user-name').fill('Staf Uji E2E')
       await createDialog.locator('#create-user-email').fill(E2E_TEST_EMAIL)
+      await createDialog.locator('#create-user-role').click()
       await createDialog
-        .locator('#create-user-role')
-        .selectOption('ADMIN_BERITA')
+        .getByRole('option', { name: 'Admin Berita' })
+        .click()
       await createDialog
         .locator('#create-user-password')
         .fill('SandiSementara123!')

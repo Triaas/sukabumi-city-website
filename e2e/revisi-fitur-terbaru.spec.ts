@@ -603,9 +603,10 @@ test.describe('4. Super Admin Utama vs Super Admin 2 & Konfirmasi Sandi', () => 
       await createDialog
         .locator('#create-user-email')
         .fill(secondarySuperAdminEmail)
+      await createDialog.locator('#create-user-role').click()
       await createDialog
-        .locator('#create-user-role')
-        .selectOption('SUPER_ADMIN')
+        .getByRole('option', { name: 'Super Admin' })
+        .click()
       await createDialog
         .locator('#create-user-password')
         .fill('SandiCadangan123!')
@@ -707,9 +708,11 @@ test.describe('4. Super Admin Utama vs Super Admin 2 & Konfirmasi Sandi', () => 
         name: 'Tambah User Baru',
       })
       await expect(addDialogSecondary).toBeVisible()
+      await addDialogSecondary.locator('#create-user-role').click()
       await expect(
-        addDialogSecondary.locator('#create-user-role option[value="SUPER_ADMIN"]')
+        addDialogSecondary.getByRole('option', { name: 'Super Admin' })
       ).toHaveCount(0)
+      await addDialogSecondary.locator('#create-user-role').click()
       await addDialogSecondary.getByRole('button', { name: 'Batal' }).click()
       await expect(addDialogSecondary).toBeHidden()
     } finally {
