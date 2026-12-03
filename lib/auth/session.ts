@@ -31,6 +31,17 @@ export function hashSessionToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
+function shouldUseSecureCookie(): boolean {
+  const override = process.env.COOKIE_SECURE?.trim().toLowerCase();
+  if (override === 'false' || override === '0') {
+    return false;
+  }
+  if (override === 'true' || override === '1') {
+    return true;
+  }
+  return process.env.NODE_ENV === 'production';
+}
+
 export async function createSession(
   userId: number,
   options?: { rememberMe?: boolean }
@@ -54,7 +65,7 @@ export async function createSession(
   cookieStore.set(SESSION_COOKIE_NAME, rawToken, {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: shouldUseSecureCookie(),
     path: '/',
     ...(rememberMe ? { maxAge: SEVEN_DAYS_SECONDS } : {}),
   });
@@ -154,7 +165,7 @@ export async function destroyCurrentSession(): Promise<void> {
   cookieStore.set(SESSION_COOKIE_NAME, '', {
     httpOnly: true,
     sameSite: 'lax',
-    secure: process.env.NODE_ENV === 'production',
+    secure: shouldUseSecureCookie(),
     path: '/',
     maxAge: 0,
   });
