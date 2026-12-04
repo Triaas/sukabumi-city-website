@@ -389,7 +389,7 @@ function AnnouncementList({ items }: { items: NewsItem[] }) {
               <div className="text-[10px] sm:text-xs font-bold text-[#159447] mb-1 sm:mb-2 uppercase tracking-wider truncate">
                 Pengumuman
               </div>
-              <h3 className="text-xs sm:text-sm font-semibold text-[#1d293d] leading-snug group-hover:text-[#159447] transition-colors line-clamp-2 sm:line-clamp-3 flex-1">
+              <h3 className="text-xs sm:text-sm font-semibold text-[#1d293d] leading-snug group-hover:text-[#159447] transition-colors line-clamp-2 sm:line-clamp-3 sm:min-h-[4.125em] flex-1">
                 {item.title}
               </h3>
               <div className="mt-1.5 sm:mt-3 text-[11px] sm:text-xs font-medium text-slate-400">
@@ -432,7 +432,7 @@ function NewsCardList({ items }: { items: NewsItem[] }) {
               <div className="text-[10px] sm:text-xs font-bold text-[#159447] mb-1 sm:mb-2 uppercase tracking-wider truncate">
                 {item.category}
               </div>
-              <h3 className="text-xs sm:text-sm font-semibold text-[#1d293d] leading-snug group-hover:text-[#159447] transition-colors line-clamp-2 sm:line-clamp-3 flex-1">
+              <h3 className="text-xs sm:text-sm font-semibold text-[#1d293d] leading-snug group-hover:text-[#159447] transition-colors line-clamp-2 sm:line-clamp-3 sm:min-h-[4.125em] flex-1">
                 {item.title}
               </h3>
               <div className="mt-1.5 sm:mt-3 text-[11px] sm:text-xs font-medium text-slate-400">
