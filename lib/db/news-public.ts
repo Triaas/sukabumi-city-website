@@ -59,6 +59,19 @@ export async function getNewsBySlug(
         COALESCE(b.published_at, b.created_at) AS date,
         b.image_url::text AS featured_image,
         b.author_name::text AS author_name,
+        COALESCE(
+          u.avatar_url,
+          CASE
+            WHEN b.author_id IS NULL THEN (
+              SELECT u2.avatar_url
+              FROM public.users u2
+              WHERE LOWER(u2.name) = LOWER(b.author_name)
+                AND u2.avatar_url IS NOT NULL
+              LIMIT 1
+            )
+            ELSE NULL
+          END
+        )::text AS author_avatar_url,
         b.caption::text AS caption,
         b.source_credit::text AS source_credit,
         b.status::text AS status,
@@ -71,6 +84,7 @@ export async function getNewsBySlug(
         ) AS category
       FROM public.berita b
       LEFT JOIN public.categories c ON b.category_id = c.id
+      LEFT JOIN public.users u ON b.author_id = u.id
       WHERE b.slug = $1
       ${visibilityCondition}
       LIMIT 1
@@ -88,6 +102,7 @@ export async function getNewsBySlug(
         date: formatIndoDate(news.date),
         image: normalizeImageUrl(news.featured_image),
         author: news.author_name || 'Diskominfo Kota Sukabumi',
+        authorAvatarUrl: normalizeImageUrl(news.author_avatar_url) || null,
         categories,
         caption: news.caption || null,
         sourceCredit: news.source_credit || null,

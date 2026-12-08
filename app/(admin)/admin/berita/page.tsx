@@ -11,6 +11,7 @@ import {
     CheckCircle2,
     Tags,
     RotateCcw,
+    User,
 } from 'lucide-react'
 import { requireRole } from '@/lib/auth'
 import { getAdminNewsList, getAvailableCategories } from '@/lib/db'
@@ -385,9 +386,19 @@ export default async function AdminBeritaPage({ searchParams }: AdminBeritaPageP
                                             {/* PENULIS / REPORTER (Hanya Avatar & Nama Dinamis) */}
                                             <td className="py-4 px-4 text-left">
                                                 <div className="flex items-center gap-2.5">
-                                                    <div className="w-7 h-7 rounded-full flex items-center justify-center font-bold text-[10px] shrink-0 bg-[#dcfce7] text-[#16a34a]">
-                                                        {getInitials(row.author_name)}
-                                                    </div>
+                                                    {row.author_avatar_url ? (
+                                                        <img
+                                                            src={row.author_avatar_url}
+                                                            alt={`Foto profil ${row.author_name}`}
+                                                            width={28}
+                                                            height={28}
+                                                            className="w-7 h-7 rounded-full object-cover shrink-0 border border-slate-200"
+                                                        />
+                                                    ) : (
+                                                        <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-slate-300 text-white">
+                                                            <User size={14} aria-hidden="true" />
+                                                        </div>
+                                                    )}
                                                     <div className="min-w-0">
                                                         <p className="font-bold text-[#172135] text-xs truncate">
                                                             {row.author_name}

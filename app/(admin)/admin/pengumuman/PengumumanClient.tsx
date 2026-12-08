@@ -1288,17 +1288,22 @@ export default function PengumumanClient({
                                         {/* PENULIS */}
                                         <td className="py-4 px-4 text-left">
                                             <div className="flex items-center gap-2.5">
-                                                <div
-                                                    className={`w-7 h-7 rounded-full flex items-center justify-center font-bold text-[10px] shrink-0 ${item.author.avatarBg}`}
-                                                >
-                                                    {item.author.avatar}
-                                                </div>
+                                                {item.author.avatarUrl ? (
+                                                    <img
+                                                        src={item.author.avatarUrl}
+                                                        alt={`Foto profil ${item.author.name}`}
+                                                        width={28}
+                                                        height={28}
+                                                        className="w-7 h-7 rounded-full object-cover shrink-0 border border-slate-200"
+                                                    />
+                                                ) : (
+                                                    <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-slate-300 text-white">
+                                                        <User size={14} aria-hidden="true" />
+                                                    </div>
+                                                )}
                                                 <div className="min-w-0">
                                                     <p className="font-bold text-[#172135] text-xs truncate">
                                                         {item.author.name}
-                                                    </p>
-                                                    <p className="text-[11px] text-[#566276] truncate">
-                                                        {item.author.role}
                                                     </p>
                                                 </div>
                                             </div>
@@ -2433,11 +2438,19 @@ export default function PengumumanClient({
                                 {previewItem.title}
                             </h2>
                             <div className="flex items-center gap-2 mt-2">
-                                <div
-                                    className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-[9px] shrink-0 ${previewItem.author.avatarBg}`}
-                                >
-                                    {previewItem.author.avatar}
-                                </div>
+                                {previewItem.author.avatarUrl ? (
+                                    <img
+                                        src={previewItem.author.avatarUrl}
+                                        alt={`Foto profil ${previewItem.author.name}`}
+                                        width={24}
+                                        height={24}
+                                        className="w-6 h-6 rounded-full object-cover shrink-0 border border-slate-200"
+                                    />
+                                ) : (
+                                    <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 bg-slate-300 text-white">
+                                        <User size={12} aria-hidden="true" />
+                                    </div>
+                                )}
                                 <span className="text-xs font-semibold text-slate-700">
                                     {previewItem.author.name}
                                 </span>

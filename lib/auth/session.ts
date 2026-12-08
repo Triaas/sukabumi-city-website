@@ -21,6 +21,7 @@ interface SessionUserRow {
   name: string;
   email: string;
   role: UserRole;
+  avatar_url: string | null;
   is_primary: boolean;
   is_active: boolean;
   password_changed_at: Date | string;
@@ -75,6 +76,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
          u.name,
          u.email,
          u.role,
+         u.avatar_url,
          u.is_primary,
          u.is_active,
          u.password_changed_at,
@@ -102,6 +104,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
       name: row.name,
       email: row.email,
       role: row.role,
+      avatarUrl: row.avatar_url || null,
       isPrimary: Boolean(row.is_primary),
       isActive: Boolean(row.is_active),
       passwordChangedAt,

@@ -27,6 +27,7 @@ export default async function ReporterLayout({
         name: user.name,
         email: user.email,
         role: user.role,
+        avatarUrl: user.avatarUrl,
       }}
     >
       {children}

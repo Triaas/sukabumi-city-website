@@ -7,6 +7,7 @@ export interface AuthUser {
   name: string;
   email: string;
   role: UserRole;
+  avatarUrl: string | null;
   isPrimary: boolean;
   isActive: boolean;
   passwordChangedAt: Date;
@@ -18,6 +19,8 @@ export interface AuthActionResult {
   success: boolean;
   error?: string;
   retryAfterSeconds?: number;
+  name?: string;
+  avatarUrl?: string | null;
 }
 
 export function getDefaultDashboardPath(role: UserRole): string {

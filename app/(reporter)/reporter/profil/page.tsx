@@ -9,6 +9,7 @@ export default async function ReporterProfilPage() {
   return (
     <ProfileSettingsClient
       initialName={user.name}
+      initialAvatarUrl={user.avatarUrl}
       email={user.email}
       role={user.role}
     />

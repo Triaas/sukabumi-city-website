@@ -67,6 +67,7 @@ export interface BeritaDetailPublic {
   date: string;
   image?: string | null;
   author: string;
+  authorAvatarUrl?: string | null;
   categories: string[];
   caption?: string | null;
   sourceCredit?: string | null;
@@ -96,6 +97,8 @@ export interface BeritaAdminRow {
   author_id?: number | null;
   authorName: string;
   author_name: string;
+  authorAvatarUrl?: string | null;
+  author_avatar_url?: string | null;
   authorRole?: UserRole;
   author_role?: UserRole;
   status: NewsStatus;

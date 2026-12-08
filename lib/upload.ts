@@ -265,6 +265,15 @@ export async function saveProfileAssetImage(file: File): Promise<string> {
   });
 }
 
+export async function saveUserAvatarImage(file: File): Promise<string> {
+  return saveValidatedRasterImage(file, ['avatars'], {
+    emptyMessage: 'Berkas foto profil tidak ditemukan atau kosong.',
+    invalidFormatMessage:
+      'Format foto profil tidak didukung. Gunakan format JPG, PNG, atau WebP.',
+    maxSizeMessage: 'Ukuran foto profil melebihi batas maksimal 5 MB.',
+  });
+}
+
 export async function deleteUploadedFileSafely(
   publicUrl: string | null | undefined
 ): Promise<void> {

@@ -50,6 +50,7 @@ export interface PengumumanItem {
     name: string;
     role: string;
     avatar: string;
+    avatarUrl: string | null;
     avatarBg: string;
   };
 }
@@ -199,6 +200,7 @@ export async function getPengumumanList(): Promise<PengumumanItem[]> {
           name: user.name,
           role: 'Super Admin',
           avatar: getNameInitials(user.name),
+          avatarUrl: user.avatarUrl || null,
           avatarBg: 'bg-[#dcfce7] text-[#16a34a]',
         },
       };

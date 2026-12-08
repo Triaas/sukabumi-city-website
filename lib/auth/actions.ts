@@ -4,6 +4,11 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import pool from '@/lib/db/pool';
 import {
+  deleteUploadedFileSafely,
+  isUploadValidationError,
+  saveUserAvatarImage,
+} from '@/lib/upload';
+import {
   buildAuthRateLimitKey,
   getClientIpFromHeaders,
   getRateLimitStatus,
@@ -297,38 +302,97 @@ export async function updateOwnProfileAction(
 ): Promise<AuthActionResult> {
   const user = await requireAuth();
 
-  const name = ((formData.get('name') as string) || '').trim();
-  if (!name) {
+  const canEditName = user.role === 'SUPER_ADMIN';
+  let nextName = user.name;
+
+  if (canEditName) {
+    const submittedName = ((formData.get('name') as string) || '').trim();
+    if (!submittedName) {
+      return {
+        success: false,
+        error: 'Nama lengkap tidak boleh kosong.',
+      };
+    }
+
+    if (submittedName.length > 150) {
+      return {
+        success: false,
+        error: 'Nama lengkap tidak boleh melebihi 150 karakter.',
+      };
+    }
+
+    nextName = submittedName;
+  }
+
+  const avatarEntry = formData.get('avatar');
+  const avatarFile =
+    avatarEntry instanceof File && avatarEntry.size > 0 ? avatarEntry : null;
+  const removeAvatar = formData.get('remove_avatar') === 'true';
+
+  if (!canEditName && !avatarFile && !removeAvatar) {
     return {
       success: false,
-      error: 'Nama lengkap tidak boleh kosong.',
+      error: 'Tidak ada perubahan profil yang perlu disimpan.',
     };
   }
 
-  if (name.length > 150) {
-    return {
-      success: false,
-      error: 'Nama lengkap tidak boleh melebihi 150 karakter.',
-    };
+  const previousAvatarUrl = user.avatarUrl;
+  let nextAvatarUrl: string | null = previousAvatarUrl;
+  let uploadedAvatarUrl: string | null = null;
+
+  if (avatarFile) {
+    try {
+      uploadedAvatarUrl = await saveUserAvatarImage(avatarFile);
+      nextAvatarUrl = uploadedAvatarUrl;
+    } catch (error) {
+      if (isUploadValidationError(error)) {
+        return {
+          success: false,
+          error: error.message,
+        };
+      }
+      console.error('Error uploading user avatar:', error);
+      return {
+        success: false,
+        error: 'Gagal mengunggah foto profil. Silakan coba kembali.',
+      };
+    }
+  } else if (removeAvatar) {
+    nextAvatarUrl = null;
   }
 
   try {
     await pool.query(
       `UPDATE public.users
        SET name = $1,
+           avatar_url = $2,
            updated_at = NOW()
-       WHERE id = $2
+       WHERE id = $3
          AND is_active = TRUE`,
-      [name, user.id]
+      [nextName, nextAvatarUrl, user.id]
     );
+
+    if (previousAvatarUrl && previousAvatarUrl !== nextAvatarUrl) {
+      await deleteUploadedFileSafely(previousAvatarUrl);
+    }
 
     revalidatePath('/admin', 'layout');
     revalidatePath('/admin/profil');
+    revalidatePath('/admin/berita');
+    revalidatePath('/admin/pengumuman');
     revalidatePath('/reporter', 'layout');
     revalidatePath('/reporter/profil');
+    revalidatePath('/berita/[slug]', 'page');
 
-    return { success: true };
+    return {
+      success: true,
+      name: nextName,
+      avatarUrl: nextAvatarUrl,
+    };
   } catch (error) {
+    if (uploadedAvatarUrl) {
+      await deleteUploadedFileSafely(uploadedAvatarUrl);
+    }
     console.error('Error in updateOwnProfileAction:', error);
     return {
       success: false,

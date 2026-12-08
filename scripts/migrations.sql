@@ -33,3 +33,8 @@ FROM public.berita
 WHERE category_id IS NOT NULL
 ON CONFLICT (berita_id, category_id) DO NOTHING;
 
+-- 4. Foto Profil Pengguna (public.users.avatar_url)
+ALTER TABLE public.users
+  ADD COLUMN IF NOT EXISTS avatar_url TEXT;
+
+

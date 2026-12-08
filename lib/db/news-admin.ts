@@ -63,6 +63,19 @@ export async function getAdminNewsList(options?: {
         b.author_id,
         b.author_name,
         b.author_role,
+        COALESCE(
+          u.avatar_url,
+          CASE
+            WHEN b.author_id IS NULL THEN (
+              SELECT u2.avatar_url
+              FROM public.users u2
+              WHERE LOWER(u2.name) = LOWER(b.author_name)
+                AND u2.avatar_url IS NOT NULL
+              LIMIT 1
+            )
+            ELSE NULL
+          END
+        )::text AS author_avatar_url,
         b.was_published,
         COALESCE(
           (SELECT STRING_AGG(c2.name, ', ' ORDER BY bc.position ASC)
@@ -74,6 +87,7 @@ export async function getAdminNewsList(options?: {
         ) AS category_name
       FROM public.berita b
       LEFT JOIN public.categories c ON b.category_id = c.id
+      LEFT JOIN public.users u ON b.author_id = u.id
       ${whereClause}
       ORDER BY COALESCE(b.published_at, b.created_at) DESC, b.id DESC
     `;
@@ -96,6 +110,7 @@ export async function getAdminNewsList(options?: {
             .filter(Boolean)
         : [];
       const authorName = row.author_name || 'Diskominfo Kota Sukabumi';
+      const authorAvatarUrl = normalizeImageUrl(row.author_avatar_url) ?? null;
       const authorId =
         row.author_id !== null && row.author_id !== undefined
           ? Number(row.author_id)
@@ -130,6 +145,8 @@ export async function getAdminNewsList(options?: {
         author_id: authorId,
         authorName,
         author_name: authorName,
+        authorAvatarUrl,
+        author_avatar_url: authorAvatarUrl,
         authorRole: (row.author_role as UserRole) || 'REPORTER',
         author_role: (row.author_role as UserRole) || 'REPORTER',
         status: (row.status as NewsStatus) || 'DRAFT',

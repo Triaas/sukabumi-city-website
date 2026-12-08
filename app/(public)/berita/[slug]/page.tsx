@@ -71,6 +71,11 @@ export default async function ArticlePage({
     }
   }
 
+  const reporterAvatarUrl =
+    !match || reporterName.toLowerCase() === (article.author || '').toLowerCase()
+      ? article.authorAvatarUrl || null
+      : null;
+
   const mainCategory = article.categories && article.categories.length > 0 ? article.categories[0] : 'Umum';
   const relatedNews = await getRelatedNews(mainCategory, slug);
 
@@ -186,8 +191,18 @@ export default async function ArticlePage({
               <div className="mt-8 bg-slate-50 rounded-xl p-4 md:p-5 border border-slate-100 flex flex-col w-full sm:w-fit">
                 <h3 className="text-sm font-bold text-[#1d293d] mb-3">Reporter</h3>
                 <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-slate-300 flex items-center justify-center overflow-hidden shrink-0">
-                    <User size={24} className="text-white" />
+                  <div className="w-12 h-12 rounded-full bg-slate-300 flex items-center justify-center overflow-hidden shrink-0 border border-slate-200">
+                    {reporterAvatarUrl ? (
+                      <img
+                        src={reporterAvatarUrl}
+                        alt={`Foto profil ${reporterName}`}
+                        width={48}
+                        height={48}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <User size={24} className="text-white" aria-hidden="true" />
+                    )}
                   </div>
                   <div className="flex flex-col">
                     <span className="font-bold text-[#159447] text-base">
