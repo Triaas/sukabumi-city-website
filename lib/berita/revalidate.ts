@@ -14,3 +14,8 @@ export function revalidateBeritaPaths(slug?: string): void {
   revalidatePath('/reporter/berita');
 }
 
+export function revalidateBeritaDraftPaths(): void {
+  revalidatePath('/admin/berita');
+  revalidatePath('/reporter/berita');
+}
+

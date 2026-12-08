@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useEffect, useMemo } from 'react'
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -27,6 +27,15 @@ import {
 import RichTextEditor from '@/components/RichTextEditor'
 import ToastNotification from '@/components/ToastNotification'
 import ConfirmSaveDraftModal from '@/components/ConfirmSaveDraftModal'
+import {
+    AutoSaveStatusBadge,
+    LocalDraftRecoveryBanner,
+} from '@/components/BeritaAutoSaveBar'
+import {
+    useBeritaAutoSave,
+    type BeritaFormSnapshot,
+    type LocalBeritaDraft,
+} from '@/lib/berita/useBeritaAutoSave'
 import { OFFICIAL_CATEGORIES } from '@/lib/constants/categories'
 import {
     getStatusLabel,
@@ -94,6 +103,7 @@ interface AdminBeritaFormProps {
     notFoundId?: number | string | null
     availableCategories?: string[]
     currentUser: {
+        id: number
         name: string
         role: UserRole
     }
@@ -111,6 +121,10 @@ export default function AdminBeritaForm({
     const [activeUuid, setActiveUuid] = useState<string | null>(
         initialData?.uuid ?? null
     )
+    const activeIdRef = useRef<number | null>(initialData?.id ?? null)
+    const activeUuidRef = useRef<string | null>(initialData?.uuid ?? null)
+    activeIdRef.current = activeId
+    activeUuidRef.current = activeUuid
 
     const [title, setTitle] = useState(initialData?.title ?? '')
 
@@ -121,7 +135,10 @@ export default function AdminBeritaForm({
     const [nowWib, setNowWib] = useState<{ date: string; time: string } | null>(null)
     const [publishDate, setPublishDate] = useState('')
     const [publishTime, setPublishTime] = useState('')
-    const initialScheduleRef = useRef<{ date: string; time: string } | null>(null)
+    const [initialSchedule, setInitialSchedule] = useState<{
+        date: string
+        time: string
+    } | null>(null)
 
     useEffect(() => {
         const initialNow = getNowWib()
@@ -130,11 +147,11 @@ export default function AdminBeritaForm({
             const existingWib = extractWibParts(initialData.published_at)
             setPublishDate(existingWib.date)
             setPublishTime(existingWib.time)
-            initialScheduleRef.current = existingWib
+            setInitialSchedule(existingWib)
         } else {
             setPublishDate(initialNow.date)
             setPublishTime(initialNow.time)
-            initialScheduleRef.current = initialNow
+            setInitialSchedule(initialNow)
         }
         const id = setInterval(() => setNowWib(getNowWib()), 30000)
         return () => clearInterval(id)
@@ -409,30 +426,185 @@ export default function AdminBeritaForm({
         }
     }, [])
 
-    const hasNewDraftContent =
-        !isEditMode &&
-        (title.trim().length > 0 ||
-            caption.trim().length > 0 ||
-            sourceCredit.trim().length > 0 ||
-            content.replace(/<[^>]*>/g, '').trim().length > 0 ||
-            imageFile !== null ||
-            existingImageUrl !== null ||
-            selectedTags.length > 0)
+    const currentStatus = initialData?.status ?? 'DRAFT'
+    const canAutoSaveDb =
+        !notFoundId && (!isEditMode || currentStatus === 'DRAFT')
 
-    const hasUnsavedChanges = isEditMode
-        ? title !== (initialData?.title ?? '') ||
-          caption !== (initialData?.caption ?? '') ||
-          sourceCredit !== (initialData?.source_credit ?? '') ||
-          content !== (initialData?.content ?? '') ||
-          imageFile !== null ||
-          (existingImageUrl ?? null) !== (initialData?.image_url ?? null) ||
-          selectedTags.length !== initialTags.length ||
-          selectedTags.some((t, i) => t !== initialTags[i]) ||
-          (initialScheduleRef.current !== null &&
-              publishDate !== '' &&
-              (publishDate !== initialScheduleRef.current.date ||
-                  publishTime !== initialScheduleRef.current.time))
-        : hasNewDraftContent
+    const imageFileRef = useRef<File | null>(imageFile)
+    const existingImageUrlRef = useRef<string | null>(existingImageUrl)
+    const imagePreviewRef = useRef<string | null>(imagePreview)
+    imageFileRef.current = imageFile
+    existingImageUrlRef.current = existingImageUrl
+    imagePreviewRef.current = imagePreview
+
+    const initialSnapshot = useMemo<BeritaFormSnapshot>(
+        () => ({
+            title: initialData?.title ?? '',
+            content: initialData?.content ?? '',
+            caption: initialData?.caption ?? '',
+            sourceCredit: initialData?.source_credit ?? '',
+            selectedTags: initialTags,
+            publishDate: initialSchedule?.date ?? '',
+            publishTime: initialSchedule?.time ?? '',
+        }),
+        [
+            initialData?.title,
+            initialData?.content,
+            initialData?.caption,
+            initialData?.source_credit,
+            initialTags,
+            initialSchedule?.date,
+            initialSchedule?.time,
+        ]
+    )
+
+    const currentSnapshot = useMemo<BeritaFormSnapshot>(
+        () => ({
+            title,
+            content,
+            caption,
+            sourceCredit,
+            selectedTags,
+            publishDate,
+            publishTime,
+        }),
+        [
+            title,
+            content,
+            caption,
+            sourceCredit,
+            selectedTags,
+            publishDate,
+            publishTime,
+        ]
+    )
+
+    const handleAutoSaveToDb = useCallback(
+        async (snapshotToSave: BeritaFormSnapshot) => {
+            const formData = new FormData()
+            formData.append(
+                'title',
+                snapshotToSave.title.trim() || '(Draf Tanpa Judul)'
+            )
+            formData.append('content', snapshotToSave.content.trim())
+            formData.append(
+                'category_id',
+                snapshotToSave.selectedTags.join(',') ||
+                    (initialData?.category_id ? String(initialData.category_id) : '')
+            )
+            snapshotToSave.selectedTags.forEach((tag) =>
+                formData.append('categories', tag)
+            )
+            formData.append('caption', snapshotToSave.caption.trim())
+            formData.append('source_credit', snapshotToSave.sourceCredit.trim())
+            formData.append('action_type', 'DRAFT')
+            formData.append('is_autosave', 'true')
+            formData.append('author_name', reporterName)
+            formData.append('user_role', currentUserRole)
+            formData.append('publish_date', snapshotToSave.publishDate ?? '')
+            formData.append('publish_time', snapshotToSave.publishTime ?? '')
+
+            const fileToUpload = imageFileRef.current
+            const currentExistingUrl = existingImageUrlRef.current
+
+            if (fileToUpload) {
+                formData.append('image', fileToUpload)
+            } else if (currentExistingUrl) {
+                formData.append('existing_image_url', currentExistingUrl)
+            }
+
+            const result = activeIdRef.current
+                ? await updateBeritaAction(activeIdRef.current, formData)
+                : await createBeritaAction(formData)
+
+            if (result.success) {
+                if (result.id && !activeIdRef.current) {
+                    activeIdRef.current = result.id
+                    setActiveId(result.id)
+                }
+                if (result.uuid && !activeUuidRef.current) {
+                    activeUuidRef.current = result.uuid
+                    setActiveUuid(result.uuid)
+                    window.history.replaceState(
+                        null,
+                        '',
+                        `/admin/berita/tambah?ref=${result.uuid}`
+                    )
+                }
+                if (
+                    fileToUpload &&
+                    result.imageUrl &&
+                    imageFileRef.current === fileToUpload
+                ) {
+                    if (
+                        imagePreviewRef.current &&
+                        imagePreviewRef.current.startsWith('blob:')
+                    ) {
+                        URL.revokeObjectURL(imagePreviewRef.current)
+                    }
+                    setImageFile(null)
+                    setExistingImageUrl(result.imageUrl)
+                    setImagePreview(result.imageUrl)
+                }
+            }
+
+            return result
+        },
+        [initialData?.category_id, reporterName, currentUserRole]
+    )
+
+    const handleRestoreLocalDraft = useCallback((draft: LocalBeritaDraft) => {
+        setTitle(draft.title)
+        setContent(draft.content)
+        setCaption(draft.caption)
+        setSourceCredit(draft.sourceCredit)
+        setSelectedTags(draft.selectedTags)
+        if (draft.selectedTags.length > 0) {
+            setCategoryList((prev) => {
+                const missing = draft.selectedTags.filter(
+                    (tag) =>
+                        !prev.some(
+                            (existing) => existing.toLowerCase() === tag.toLowerCase()
+                        )
+                )
+                if (missing.length === 0) return prev
+                return [...prev, ...missing].sort((a, b) => a.localeCompare(b, 'id'))
+            })
+        }
+        if (draft.publishDate) setPublishDate(draft.publishDate)
+        if (draft.publishTime) setPublishTime(draft.publishTime)
+        setSuccessMessage('Draf cadangan lokal berhasil dipulihkan.')
+    }, [])
+
+    const {
+        autoSaveStatus,
+        lastSavedAt,
+        lastError: autoSaveError,
+        hasUnsavedChanges,
+        recoverableDraft,
+        restoreLocalDraft,
+        dismissLocalDraft,
+        clearLocalDraft,
+        markSavedToDb,
+        retryAutoSave,
+        waitForPendingAutoSave,
+    } = useBeritaAutoSave({
+        storageScope: 'admin',
+        userId: currentUser.id,
+        initialArticleUuid: initialData?.uuid ?? null,
+        activeArticleUuid: activeUuid,
+        isEditMode,
+        canAutoSaveDb,
+        enabled: !notFoundId,
+        snapshot: currentSnapshot,
+        initialSnapshot,
+        hasLocalImageFile: imageFile !== null,
+        existingImageUrl,
+        initialImageUrl: initialData?.image_url ?? null,
+        isManualSubmitting: submittingAction !== null,
+        onSaveToDb: handleAutoSaveToDb,
+        onRestoreLocalDraft: handleRestoreLocalDraft,
+    })
 
     useEffect(() => {
         if (!hasUnsavedChanges) return
@@ -578,7 +750,9 @@ export default function AdminBeritaForm({
 
         try {
             setSubmittingAction(openPreview ? 'PREVIEW' : actionType)
+            await waitForPendingAutoSave()
 
+            const currentActiveId = activeIdRef.current
             const formData = new FormData()
             formData.append(
                 'title',
@@ -599,14 +773,14 @@ export default function AdminBeritaForm({
             formData.append('publish_date', publishDate)
             formData.append('publish_time', publishTime)
 
-            if (imageFile) {
-                formData.append('image', imageFile)
-            } else if (existingImageUrl) {
-                formData.append('existing_image_url', existingImageUrl)
+            if (imageFileRef.current) {
+                formData.append('image', imageFileRef.current)
+            } else if (existingImageUrlRef.current) {
+                formData.append('existing_image_url', existingImageUrlRef.current)
             }
 
-            const result = activeId
-                ? await updateBeritaAction(activeId, formData)
+            const result = currentActiveId
+                ? await updateBeritaAction(currentActiveId, formData)
                 : await createBeritaAction(formData)
 
             if (!result.success) {
@@ -616,10 +790,12 @@ export default function AdminBeritaForm({
                 return
             }
 
-            if (result.id && !activeId) {
+            if (result.id && !activeIdRef.current) {
+                activeIdRef.current = result.id
                 setActiveId(result.id)
             }
-            if (result.uuid && !activeUuid) {
+            if (result.uuid && !activeUuidRef.current) {
+                activeUuidRef.current = result.uuid
                 setActiveUuid(result.uuid)
                 window.history.replaceState(
                     null,
@@ -627,6 +803,21 @@ export default function AdminBeritaForm({
                     `/admin/berita/tambah?ref=${result.uuid}`
                 )
             }
+
+            const finalImageUrl =
+                result.imageUrl ?? existingImageUrlRef.current ?? null
+            if (imageFileRef.current && result.imageUrl) {
+                if (
+                    imagePreviewRef.current &&
+                    imagePreviewRef.current.startsWith('blob:')
+                ) {
+                    URL.revokeObjectURL(imagePreviewRef.current)
+                }
+                setImageFile(null)
+                setExistingImageUrl(result.imageUrl)
+                setImagePreview(result.imageUrl)
+            }
+            markSavedToDb(currentSnapshot, finalImageUrl)
 
             if (openPreview && result.slug) {
                 window.open(`/berita/${result.slug}?preview=true`, '_blank', 'noopener,noreferrer')
@@ -637,12 +828,12 @@ export default function AdminBeritaForm({
 
             const notifParam =
                 actionType === 'DRAFT'
-                    ? activeId
+                    ? currentActiveId
                         ? 'draft_updated'
                         : 'draft_saved'
                     : currentUserRole === 'REPORTER'
                       ? 'submitted'
-                      : activeId
+                      : currentActiveId
                         ? 'published_updated'
                         : 'published'
 
@@ -665,11 +856,12 @@ export default function AdminBeritaForm({
         }
     }
 
-    const currentStatus = initialData?.status ?? 'DRAFT'
     const statusBadgeStyle = STATUS_COLORS[currentStatus] ?? STATUS_COLORS.DRAFT
     const statusBadgeText = isEditMode
         ? `Status: ${getStatusLabel(currentStatus, currentUserRole)}`
-        : 'Status: Draf Baru'
+        : activeId
+          ? 'Status: Draf'
+          : 'Status: Draf Baru'
 
     return (
         <div className="w-full space-y-6 pb-10">
@@ -702,24 +894,31 @@ export default function AdminBeritaForm({
                 </div>
 
                 {/* Status Indicator */}
-                <div className="flex items-center shrink-0 self-start sm:self-center mt-1 sm:mt-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-center mt-1 sm:mt-0">
+                    <AutoSaveStatusBadge
+                        status={autoSaveStatus}
+                        lastSavedAt={lastSavedAt}
+                        lastError={autoSaveError}
+                        canAutoSaveDb={canAutoSaveDb}
+                        onRetry={retryAutoSave}
+                    />
                     <div
                         className={`inline-flex items-center gap-2.5 px-3.5 py-2 border rounded-full shadow-2xs transition-all ${
-                            isEditMode
+                            isEditMode || activeId
                                 ? `${statusBadgeStyle.bg} ${statusBadgeStyle.border}`
                                 : 'bg-amber-50 border-amber-200'
                         }`}
                     >
                         <span
                             className={`w-2.5 h-2.5 rounded-full shrink-0 ${
-                                isEditMode
+                                isEditMode || activeId
                                     ? statusBadgeStyle.dot
-                                    : 'bg-amber-500 animate-pulse'
+                                    : 'bg-amber-500 animate-pulse motion-reduce:animate-none'
                             }`}
                         />
                         <span
                             className={`text-[13px] font-bold tracking-tight ${
-                                isEditMode ? statusBadgeStyle.text : 'text-amber-700'
+                                isEditMode || activeId ? statusBadgeStyle.text : 'text-amber-700'
                             }`}
                         >
                             {statusBadgeText}
@@ -727,6 +926,12 @@ export default function AdminBeritaForm({
                     </div>
                 </div>
             </div>
+
+            <LocalDraftRecoveryBanner
+                draft={recoverableDraft}
+                onRestore={restoreLocalDraft}
+                onDismiss={dismissLocalDraft}
+            />
 
             {/* Notifikasi Pop-up Toast Error / Sukses */}
             <ToastNotification
@@ -1413,6 +1618,7 @@ export default function AdminBeritaForm({
                 }
                 onDiscard={() => {
                     const target = pendingExitHref
+                    clearLocalDraft()
                     skipUnsavedGuardRef.current = true
                     setPendingExitHref(null)
                     if (target) {

@@ -22,7 +22,10 @@ import {
   resolveUnpublishStatus,
   type BeritaActionType,
 } from '@/lib/berita/status';
-import { revalidateBeritaPaths } from '@/lib/berita/revalidate';
+import {
+  revalidateBeritaDraftPaths,
+  revalidateBeritaPaths,
+} from '@/lib/berita/revalidate';
 import type { NewsStatus, UserRole } from '@/lib/types/berita';
 
 export type { BeritaActionType };
@@ -32,6 +35,7 @@ export interface CreateBeritaResult {
   id?: number;
   uuid?: string;
   slug?: string;
+  imageUrl?: string | null;
   error?: string;
 }
 
@@ -307,17 +311,24 @@ export async function createBeritaAction(
       ? String(insertedBerita.rows[0].uuid)
       : undefined;
 
+    const isAutoSave = formData.get('is_autosave') === 'true';
+
     if (insertedId) {
       await syncBeritaCategories(insertedId, resolvedCategoryIds);
     }
 
-    revalidateBeritaPaths(newSlug);
+    if (isAutoSave) {
+      revalidateBeritaDraftPaths();
+    } else {
+      revalidateBeritaPaths(newSlug);
+    }
 
     return {
       success: true,
       id: insertedId,
       uuid: insertedUuid,
       slug: newSlug,
+      imageUrl,
     };
   } catch (error: unknown) {
     console.error('Error in createBeritaAction:', error);
@@ -649,6 +660,14 @@ export async function updateBeritaAction(
     const currentUuid = String(currentRow.uuid || '');
     const currentSlug = currentRow.slug as string;
     const currentStatus = (currentRow.status as NewsStatus) || 'DRAFT';
+    const isAutoSave = formData.get('is_autosave') === 'true';
+
+    if (isAutoSave && currentStatus !== 'DRAFT') {
+      return {
+        success: false,
+        error: 'Simpan otomatis hanya berlaku untuk naskah berstatus Draf.',
+      };
+    }
     const originalAuthorId =
       currentRow.author_id !== null && currentRow.author_id !== undefined
         ? Number(currentRow.author_id)
@@ -808,13 +827,18 @@ export async function updateBeritaAction(
 
     await syncBeritaCategories(numericId, resolvedCategoryIds);
 
-    revalidateBeritaPaths(finalSlug);
+    if (isAutoSave) {
+      revalidateBeritaDraftPaths();
+    } else {
+      revalidateBeritaPaths(finalSlug);
+    }
 
     return {
       success: true,
       id: numericId,
       uuid: finalUuid,
       slug: finalSlug,
+      imageUrl,
     };
   } catch (error: unknown) {
     console.error('Error in updateBeritaAction:', error);

@@ -39,7 +39,7 @@ export default async function ReporterTambahBeritaPage({
       initialData={initialData}
       notFoundId={null}
       availableCategories={availableCategories}
-      currentUser={{ name: user.name, role: user.role }}
+      currentUser={{ id: user.id, name: user.name, role: user.role }}
     />
   );
 }
