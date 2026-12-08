@@ -287,6 +287,19 @@ export async function getNewsByUuid(
         b.author_id,
         b.author_name,
         b.author_role,
+        COALESCE(
+          u.avatar_url,
+          CASE
+            WHEN b.author_id IS NULL THEN (
+              SELECT u2.avatar_url
+              FROM public.users u2
+              WHERE LOWER(u2.name) = LOWER(b.author_name)
+                AND u2.avatar_url IS NOT NULL
+              LIMIT 1
+            )
+            ELSE NULL
+          END
+        )::text AS author_avatar_url,
         b.status,
         b.published_at,
         COALESCE(
@@ -299,6 +312,7 @@ export async function getNewsByUuid(
         ) AS category_name
       FROM public.berita b
       LEFT JOIN public.categories c ON b.category_id = c.id
+      LEFT JOIN public.users u ON b.author_id = u.id
       WHERE b.uuid = $1::uuid
       ${ownershipFilter}
       LIMIT 1
@@ -335,6 +349,7 @@ export async function getNewsByUuid(
           ? Number(row.author_id)
           : null,
       author_name: row.author_name || 'Diskominfo Kota Sukabumi',
+      author_avatar_url: normalizeImageUrl(row.author_avatar_url) ?? null,
       author_role: (row.author_role as UserRole) || 'REPORTER',
       status: (row.status as NewsStatus) || 'DRAFT',
       published_at: publishedIso,

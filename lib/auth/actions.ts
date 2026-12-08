@@ -379,9 +379,11 @@ export async function updateOwnProfileAction(
     revalidatePath('/admin', 'layout');
     revalidatePath('/admin/profil');
     revalidatePath('/admin/berita');
+    revalidatePath('/admin/berita/tambah');
     revalidatePath('/admin/pengumuman');
     revalidatePath('/reporter', 'layout');
     revalidatePath('/reporter/profil');
+    revalidatePath('/reporter/berita/tambah');
     revalidatePath('/berita/[slug]', 'page');
 
     return {

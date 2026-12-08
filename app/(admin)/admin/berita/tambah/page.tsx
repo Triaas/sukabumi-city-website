@@ -36,7 +36,12 @@ export default async function TambahBeritaPage({
       initialData={initialData}
       notFoundId={notFoundId}
       availableCategories={availableCategories}
-      currentUser={{ id: user.id, name: user.name, role: user.role }}
+      currentUser={{
+        id: user.id,
+        name: user.name,
+        role: user.role,
+        avatarUrl: user.avatarUrl,
+      }}
     />
   );
 }

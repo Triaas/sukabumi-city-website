@@ -106,6 +106,7 @@ interface AdminBeritaFormProps {
         id: number
         name: string
         role: UserRole
+        avatarUrl?: string | null
     }
 }
 
@@ -174,13 +175,9 @@ export default function AdminBeritaForm({
     const reporterRoleLabel = isEditMode && initialData
         ? getRolePositionLabel(initialData.author_role)
         : getRolePositionLabel(currentUserRole)
-    const reporterInitials =
-        reporterName
-            .split(' ')
-            .filter(Boolean)
-            .slice(0, 2)
-            .map((w) => w[0].toUpperCase())
-            .join('') || 'AD'
+    const reporterAvatarUrl = isEditMode && initialData
+        ? (initialData.author_avatar_url ?? null)
+        : (currentUser.avatarUrl ?? null)
 
     const [caption, setCaption] = useState(initialData?.caption ?? '')
     const [sourceCredit, setSourceCredit] = useState(initialData?.source_credit ?? '')
@@ -1278,7 +1275,7 @@ export default function AdminBeritaForm({
                             <div className="flex items-center justify-between mb-3.5">
                                 <div className="flex items-center gap-2">
                                     <User size={14} className="text-[#159447]" />
-                                    <span className="text-xs font-bold text-[#172135]">Jurnalis / Reporter</span>
+                                    <span className="text-xs font-bold text-[#172135]">Penulis / Reporter</span>
                                 </div>
                                 {isEditMode && (
                                     <span
@@ -1293,9 +1290,19 @@ export default function AdminBeritaForm({
 
                             <div className="flex items-center gap-3 px-3.5 py-3 bg-[#f8fafc] border border-slate-200/80 rounded-xl">
                                 {/* Avatar */}
-                                <div className="w-9 h-9 rounded-full bg-[#dcfce7] text-[#16a34a] flex items-center justify-center text-xs font-bold shrink-0">
-                                    {reporterInitials}
-                                </div>
+                                {reporterAvatarUrl ? (
+                                    <img
+                                        src={reporterAvatarUrl}
+                                        alt={`Foto profil ${reporterName}`}
+                                        width={36}
+                                        height={36}
+                                        className="w-9 h-9 rounded-full object-cover shrink-0 border border-slate-200"
+                                    />
+                                ) : (
+                                    <div className="w-9 h-9 rounded-full bg-slate-300 text-white flex items-center justify-center shrink-0">
+                                        <User size={18} aria-hidden="true" />
+                                    </div>
+                                )}
                                 <div className="flex-1 min-w-0">
                                     <p className="text-xs font-bold text-[#172135] truncate">
                                         {reporterName}

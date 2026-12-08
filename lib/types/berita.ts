@@ -126,6 +126,7 @@ export interface BeritaEditData {
   source_credit: string | null;
   author_id?: number | null;
   author_name: string;
+  author_avatar_url?: string | null;
   author_role: UserRole;
   status: NewsStatus;
   published_at: string | null;
