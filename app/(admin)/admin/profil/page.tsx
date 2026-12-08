@@ -12,6 +12,7 @@ export default async function AdminProfilPage() {
       initialAvatarUrl={user.avatarUrl}
       email={user.email}
       role={user.role}
+      initialTotpEnabled={user.totpEnabled}
     />
   );
 }

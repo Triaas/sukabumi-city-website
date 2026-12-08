@@ -22,12 +22,14 @@ import {
   updateOwnProfileAction,
 } from '@/lib/auth/actions';
 import type { UserRole } from '@/lib/auth/types';
+import TotpSecurityCard from '@/components/TotpSecurityCard';
 
 interface ProfileSettingsClientProps {
   initialName: string;
   initialAvatarUrl: string | null;
   email: string;
   role: UserRole;
+  initialTotpEnabled?: boolean;
 }
 
 const ALLOWED_AVATAR_TYPES = new Set(['image/jpeg', 'image/jpg', 'image/png', 'image/webp']);
@@ -44,6 +46,7 @@ export default function ProfileSettingsClient({
   initialAvatarUrl,
   email,
   role,
+  initialTotpEnabled = false,
 }: ProfileSettingsClientProps) {
   const router = useRouter();
   const roleLabel = getRoleDisplayLabel(role);
@@ -273,9 +276,13 @@ export default function ProfileSettingsClient({
           Pengaturan Profil
         </h1>
         <p className="mt-1 text-sm text-[#566276] leading-relaxed">
-          Kelola informasi data diri dan keamanan kata sandi akun Anda.
+          Kelola informasi data diri, keamanan kata sandi, dan autentikator akun Anda.
         </p>
       </div>
+
+      {role === 'SUPER_ADMIN' && (
+        <TotpSecurityCard initialTotpEnabled={initialTotpEnabled} />
+      )}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 items-stretch">
         <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">

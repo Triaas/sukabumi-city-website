@@ -13,6 +13,7 @@ export interface AuthUser {
   passwordChangedAt: Date;
   mustChangePassword: boolean;
   isPasswordExpired: boolean;
+  totpEnabled: boolean;
 }
 
 export interface AuthActionResult {

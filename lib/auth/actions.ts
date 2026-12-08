@@ -28,7 +28,14 @@ import {
   destroyCurrentSession,
   getCurrentUser,
   requireAuth,
+  requireRole,
 } from './session';
+import {
+  clearCurrentSessionStepUp,
+  createTotpEnrollmentPayload,
+  grantCurrentSessionStepUp,
+  verifyUserTotpCode,
+} from './totp';
 import {
   getDefaultDashboardPath,
   resolveSafeRedirectPath,
@@ -424,6 +431,240 @@ export async function changeOwnPasswordAction(
     return {
       success: false,
       error: 'Gagal memperbarui kata sandi.',
+    };
+  }
+}
+
+export interface TotpSetupActionResult {
+  success: boolean;
+  error?: string;
+  data?: {
+    qrDataUrl: string;
+    secretBase32: string;
+    issuer: string;
+  };
+}
+
+export async function beginTotpSetupAction(input: {
+  currentPassword: string;
+}): Promise<TotpSetupActionResult> {
+  const user = await requireRole(['SUPER_ADMIN']);
+  const currentPassword = input.currentPassword || '';
+
+  if (!currentPassword) {
+    return {
+      success: false,
+      error: 'Kata sandi saat ini wajib diisi untuk memulai aktivasi.',
+    };
+  }
+
+  const clientIp = await getClientIpFromHeaders();
+  const rateLimitKey = buildAuthRateLimitKey('totp-setup', clientIp, user.id);
+  const rateLimitStatus = getRateLimitStatus(rateLimitKey);
+  if (rateLimitStatus.limited) {
+    return { success: false, error: RATE_LIMIT_ERROR_MESSAGE };
+  }
+
+  try {
+    const { rows } = await pool.query<{
+      password_hash: string;
+      totp_enabled: boolean;
+    }>(
+      `SELECT password_hash, totp_enabled
+       FROM public.users
+       WHERE id = $1
+         AND is_active = TRUE
+       LIMIT 1`,
+      [user.id]
+    );
+
+    const row = rows[0];
+    if (!row) {
+      return { success: false, error: 'Akun pengguna tidak ditemukan.' };
+    }
+
+    if (row.totp_enabled) {
+      return {
+        success: false,
+        error:
+          'Google Authenticator sudah aktif pada akun ini. Nonaktifkan terlebih dahulu jika ingin mengatur ulang.',
+      };
+    }
+
+    const matches = await verifyPassword(currentPassword, row.password_hash);
+    if (!matches) {
+      recordFailedAttempt(rateLimitKey);
+      return {
+        success: false,
+        error: 'Kata sandi saat ini tidak sesuai.',
+      };
+    }
+
+    resetRateLimit(rateLimitKey);
+    const enrollment = await createTotpEnrollmentPayload(user.email);
+
+    await pool.query(
+      `UPDATE public.users
+       SET totp_secret_encrypted = $1,
+           totp_enabled = FALSE,
+           totp_last_step = NULL,
+           totp_failed_attempts = 0,
+           totp_locked_until = NULL,
+           updated_at = NOW()
+       WHERE id = $2`,
+      [enrollment.encryptedSecret, user.id]
+    );
+
+    return {
+      success: true,
+      data: {
+        qrDataUrl: enrollment.qrDataUrl,
+        secretBase32: enrollment.secretBase32,
+        issuer: enrollment.issuer,
+      },
+    };
+  } catch (error) {
+    console.error('Error in beginTotpSetupAction:', error);
+    return {
+      success: false,
+      error:
+        'Gagal menyiapkan QR Code Google Authenticator. Pastikan konfigurasi server sudah benar.',
+    };
+  }
+}
+
+export async function confirmTotpSetupAction(input: {
+  totpCode: string;
+}): Promise<AuthActionResult> {
+  const user = await requireRole(['SUPER_ADMIN']);
+
+  try {
+    const verification = await verifyUserTotpCode(user.id, input.totpCode, {
+      allowPendingEnrollment: true,
+    });
+    if (!verification.valid) {
+      return {
+        success: false,
+        error: verification.error,
+        retryAfterSeconds: verification.retryAfterSeconds,
+      };
+    }
+
+    await pool.query(
+      `UPDATE public.users
+       SET totp_enabled = TRUE,
+           totp_verified_at = NOW(),
+           updated_at = NOW()
+       WHERE id = $1`,
+      [user.id]
+    );
+
+    await grantCurrentSessionStepUp();
+    revalidatePath('/admin/profil');
+    revalidatePath('/admin/users');
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error in confirmTotpSetupAction:', error);
+    return {
+      success: false,
+      error: 'Gagal mengaktifkan Google Authenticator. Silakan coba kembali.',
+    };
+  }
+}
+
+export async function disableTotpAction(input: {
+  currentPassword: string;
+  totpCode: string;
+}): Promise<AuthActionResult> {
+  const user = await requireRole(['SUPER_ADMIN']);
+  const currentPassword = input.currentPassword || '';
+
+  if (!currentPassword) {
+    return {
+      success: false,
+      error: 'Kata sandi saat ini wajib diisi.',
+    };
+  }
+
+  const clientIp = await getClientIpFromHeaders();
+  const rateLimitKey = buildAuthRateLimitKey('totp-setup', clientIp, user.id);
+  const rateLimitStatus = getRateLimitStatus(rateLimitKey);
+  if (rateLimitStatus.limited) {
+    return {
+      success: false,
+      error: RATE_LIMIT_ERROR_MESSAGE,
+      retryAfterSeconds: rateLimitStatus.retryAfterSeconds,
+    };
+  }
+
+  try {
+    const { rows } = await pool.query<{
+      password_hash: string;
+      totp_enabled: boolean;
+    }>(
+      `SELECT password_hash, totp_enabled
+       FROM public.users
+       WHERE id = $1
+         AND is_active = TRUE
+       LIMIT 1`,
+      [user.id]
+    );
+
+    const row = rows[0];
+    if (!row || !row.totp_enabled) {
+      return {
+        success: false,
+        error: 'Google Authenticator belum aktif pada akun ini.',
+      };
+    }
+
+    const passwordMatches = await verifyPassword(
+      currentPassword,
+      row.password_hash
+    );
+    if (!passwordMatches) {
+      recordFailedAttempt(rateLimitKey);
+      return {
+        success: false,
+        error: 'Kata sandi saat ini tidak sesuai.',
+      };
+    }
+
+    const totpCheck = await verifyUserTotpCode(user.id, input.totpCode);
+    if (!totpCheck.valid) {
+      return {
+        success: false,
+        error: totpCheck.error,
+        retryAfterSeconds: totpCheck.retryAfterSeconds,
+      };
+    }
+
+    resetRateLimit(rateLimitKey);
+
+    await pool.query(
+      `UPDATE public.users
+       SET totp_secret_encrypted = NULL,
+           totp_enabled = FALSE,
+           totp_verified_at = NULL,
+           totp_last_step = NULL,
+           totp_failed_attempts = 0,
+           totp_locked_until = NULL,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [user.id]
+    );
+
+    await clearCurrentSessionStepUp();
+    revalidatePath('/admin/profil');
+    revalidatePath('/admin/users');
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error in disableTotpAction:', error);
+    return {
+      success: false,
+      error: 'Gagal menonaktifkan Google Authenticator.',
     };
   }
 }

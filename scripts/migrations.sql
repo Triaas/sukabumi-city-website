@@ -37,4 +37,17 @@ ON CONFLICT (berita_id, category_id) DO NOTHING;
 ALTER TABLE public.users
   ADD COLUMN IF NOT EXISTS avatar_url TEXT;
 
+-- 5. Google Authenticator (TOTP) Step-Up Verification (public.users & public.sessions)
+ALTER TABLE public.users
+  ADD COLUMN IF NOT EXISTS totp_secret_encrypted TEXT,
+  ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD COLUMN IF NOT EXISTS totp_verified_at TIMESTAMPTZ,
+  ADD COLUMN IF NOT EXISTS totp_last_step BIGINT,
+  ADD COLUMN IF NOT EXISTS totp_failed_attempts INTEGER NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS totp_locked_until TIMESTAMPTZ;
+
+ALTER TABLE public.sessions
+  ADD COLUMN IF NOT EXISTS totp_verified_until TIMESTAMPTZ;
+
+
 

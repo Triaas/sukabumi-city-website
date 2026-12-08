@@ -3,6 +3,8 @@
 import { revalidatePath } from 'next/cache';
 import pool from '@/lib/db/pool';
 import {
+  getCurrentSessionStepUpUntil,
+  grantCurrentSessionStepUp,
   hashPassword,
   isPasswordExpired,
   isPasswordReused,
@@ -10,6 +12,8 @@ import {
   revokeUserSessions,
   validatePasswordStrength,
   verifyPassword,
+  verifyUserTotpCode,
+  type AuthUser,
   type UserRole,
 } from '@/lib/auth';
 
@@ -30,6 +34,8 @@ export interface ManagedUserItem {
 export interface UserActionResult<T = undefined> {
   success: boolean;
   error?: string;
+  code?: 'TOTP_REQUIRED';
+  stepUpValidUntil?: string;
   data?: T;
 }
 
@@ -176,6 +182,65 @@ async function verifyPrimaryAdminPassword(
   return { valid: true };
 }
 
+async function verifySensitiveStepUp(
+  currentUser: AuthUser,
+  options: {
+    totpCode?: string;
+    adminPassword?: string;
+    requirePrimaryPasswordFallback?: boolean;
+  }
+): Promise<{
+  valid: boolean;
+  error?: string;
+  code?: 'TOTP_REQUIRED';
+  stepUpValidUntil?: string;
+}> {
+  if (currentUser.totpEnabled) {
+    const existingStepUp = await getCurrentSessionStepUpUntil();
+    if (existingStepUp) {
+      return { valid: true, stepUpValidUntil: existingStepUp.toISOString() };
+    }
+
+    const rawCode = (options.totpCode || '').trim();
+    if (!rawCode) {
+      return {
+        valid: false,
+        code: 'TOTP_REQUIRED',
+        error:
+          'Masukkan kode 6 digit Google Authenticator untuk melanjutkan tindakan ini.',
+      };
+    }
+
+    const totpCheck = await verifyUserTotpCode(currentUser.id, rawCode);
+    if (!totpCheck.valid) {
+      return {
+        valid: false,
+        code: 'TOTP_REQUIRED',
+        error: totpCheck.error,
+      };
+    }
+
+    const grantedUntil = await grantCurrentSessionStepUp();
+    return {
+      valid: true,
+      stepUpValidUntil: grantedUntil ? grantedUntil.toISOString() : undefined,
+    };
+  }
+
+  // Opsi A: saat TOTP belum diaktifkan pada akun Super Admin, pertahankan konfirmasi kata sandi utama.
+  if (options.requirePrimaryPasswordFallback) {
+    const reauth = await verifyPrimaryAdminPassword(
+      currentUser.id,
+      options.adminPassword
+    );
+    if (!reauth.valid) {
+      return { valid: false, error: reauth.error };
+    }
+  }
+
+  return { valid: true };
+}
+
 export async function getUsersList(): Promise<ManagedUserItem[]> {
   await requireRole(['SUPER_ADMIN']);
 
@@ -206,6 +271,7 @@ export async function createUserAction(input: {
   role: UserRole;
   temporaryPassword: string;
   adminPassword?: string;
+  totpCode?: string;
 }): Promise<UserActionResult<ManagedUserItem>> {
   const currentUser = await requireRole(['SUPER_ADMIN']);
 
@@ -214,27 +280,26 @@ export async function createUserAction(input: {
     return { success: false, error: validated.error };
   }
 
-  if (input.role === 'SUPER_ADMIN') {
-    if (!currentUser.isPrimary) {
-      return {
-        success: false,
-        error: 'Hanya Super Admin Utama yang dapat membuat akun Super Admin.',
-      };
-    }
-
-    const reauth = await verifyPrimaryAdminPassword(
-      currentUser.id,
-      input.adminPassword
-    );
-    if (!reauth.valid) {
-      return { success: false, error: reauth.error };
-    }
+  if (input.role === 'SUPER_ADMIN' && !currentUser.isPrimary) {
+    return {
+      success: false,
+      error: 'Hanya Super Admin Utama yang dapat membuat akun Super Admin.',
+    };
   }
 
   const temporaryPassword = input.temporaryPassword || '';
   const strength = validatePasswordStrength(temporaryPassword);
   if (!strength.valid) {
     return { success: false, error: strength.error };
+  }
+
+  const stepUp = await verifySensitiveStepUp(currentUser, {
+    totpCode: input.totpCode,
+    adminPassword: input.adminPassword,
+    requirePrimaryPasswordFallback: input.role === 'SUPER_ADMIN',
+  });
+  if (!stepUp.valid) {
+    return { success: false, code: stepUp.code, error: stepUp.error };
   }
 
   const existing = await pool.query<{ id: number }>(
@@ -298,6 +363,7 @@ export async function createUserAction(input: {
 
     return {
       success: true,
+      stepUpValidUntil: stepUp.stepUpValidUntil,
       data: mapUserRow(createdRow),
     };
   } catch (error) {
@@ -324,6 +390,7 @@ export async function updateUserAction(input: {
   email: string;
   role: UserRole;
   adminPassword?: string;
+  totpCode?: string;
 }): Promise<UserActionResult<ManagedUserItem>> {
   const currentUser = await requireRole(['SUPER_ADMIN']);
 
@@ -387,14 +454,17 @@ export async function updateUserAction(input: {
       }
     }
 
+    let stepUpValidUntil: string | undefined;
     if (isPromotingToSuperAdmin) {
-      const reauth = await verifyPrimaryAdminPassword(
-        currentUser.id,
-        input.adminPassword
-      );
-      if (!reauth.valid) {
-        return { success: false, error: reauth.error };
+      const stepUp = await verifySensitiveStepUp(currentUser, {
+        totpCode: input.totpCode,
+        adminPassword: input.adminPassword,
+        requirePrimaryPasswordFallback: true,
+      });
+      if (!stepUp.valid) {
+        return { success: false, code: stepUp.code, error: stepUp.error };
       }
+      stepUpValidUntil = stepUp.stepUpValidUntil;
     }
 
     const duplicateEmail = await pool.query<{ id: number }>(
@@ -449,6 +519,7 @@ export async function updateUserAction(input: {
 
     return {
       success: true,
+      stepUpValidUntil,
       data: mapUserRow(updatedRow),
     };
   } catch (error) {
@@ -567,6 +638,7 @@ export async function toggleUserStatusAction(input: {
 export async function resetUserPasswordAction(input: {
   userId: number;
   temporaryPassword: string;
+  totpCode?: string;
 }): Promise<UserActionResult> {
   const currentUser = await requireRole(['SUPER_ADMIN']);
 
@@ -608,6 +680,14 @@ export async function resetUserPasswordAction(input: {
         error:
           'Hanya Super Admin Utama yang dapat mereset kata sandi akun Super Admin.',
       };
+    }
+
+    const stepUp = await verifySensitiveStepUp(currentUser, {
+      totpCode: input.totpCode,
+      requirePrimaryPasswordFallback: false,
+    });
+    if (!stepUp.valid) {
+      return { success: false, code: stepUp.code, error: stepUp.error };
     }
 
     const reused = await isPasswordReused(userId, temporaryPassword);
@@ -652,7 +732,7 @@ export async function resetUserPasswordAction(input: {
     await revokeUserSessions(userId);
     revalidatePath('/admin/users');
 
-    return { success: true };
+    return { success: true, stepUpValidUntil: stepUp.stepUpValidUntil };
   } catch (error) {
     console.error('Error in resetUserPasswordAction:', error);
     return {

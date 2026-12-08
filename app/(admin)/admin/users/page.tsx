@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { requireRole } from '@/lib/auth';
+import { getCurrentSessionStepUpUntil, requireRole } from '@/lib/auth';
 import { getUsersList } from '@/lib/users/actions';
 import UsersClient from './UsersClient';
 
@@ -13,13 +13,20 @@ export const metadata: Metadata = {
 
 export default async function AdminUsersPage() {
   const currentUser = await requireRole(['SUPER_ADMIN']);
-  const initialUsers = await getUsersList();
+  const [initialUsers, stepUpValidUntil] = await Promise.all([
+    getUsersList(),
+    currentUser.totpEnabled ? getCurrentSessionStepUpUntil() : Promise.resolve(null),
+  ]);
 
   return (
     <UsersClient
       initialUsers={initialUsers}
       currentUserId={currentUser.id}
       currentUserIsPrimary={currentUser.isPrimary}
+      currentUserTotpEnabled={currentUser.totpEnabled}
+      initialStepUpValidUntil={
+        stepUpValidUntil ? stepUpValidUntil.toISOString() : null
+      }
     />
   );
 }

@@ -26,6 +26,7 @@ interface SessionUserRow {
   is_active: boolean;
   password_changed_at: Date | string;
   must_change_password: boolean;
+  totp_enabled: boolean;
 }
 
 export function hashSessionToken(rawToken: string): string {
@@ -80,7 +81,8 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
          u.is_primary,
          u.is_active,
          u.password_changed_at,
-         u.must_change_password
+         u.must_change_password,
+         u.totp_enabled
        FROM public.sessions s
        INNER JOIN public.users u ON u.id = s.user_id
        WHERE s.token_hash = $1
@@ -110,6 +112,7 @@ export async function getCurrentUser(): Promise<AuthUser | null> {
       passwordChangedAt,
       mustChangePassword: Boolean(row.must_change_password),
       isPasswordExpired: isPasswordExpired(passwordChangedAt),
+      totpEnabled: Boolean(row.totp_enabled),
     };
   } catch (error) {
     console.error('Error reading current session:', error);

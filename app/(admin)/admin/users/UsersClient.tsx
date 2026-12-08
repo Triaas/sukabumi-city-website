@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
@@ -19,6 +20,7 @@ import {
   PlusCircle,
   RefreshCw,
   Search,
+  ShieldCheck,
   Trash2,
   UserCheck,
   UserX,
@@ -26,6 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import ToastNotification from '@/components/ToastNotification';
+import TotpStepUpModal from '@/components/TotpStepUpModal';
 import type { UserRole } from '@/lib/auth/types';
 import {
   createUserAction,
@@ -40,6 +43,8 @@ interface UsersClientProps {
   initialUsers: ManagedUserItem[];
   currentUserId: number;
   currentUserIsPrimary: boolean;
+  currentUserTotpEnabled: boolean;
+  initialStepUpValidUntil: string | null;
 }
 
 type RoleFilterValue = 'ALL' | UserRole;
@@ -125,15 +130,48 @@ export default function UsersClient({
   initialUsers,
   currentUserId,
   currentUserIsPrimary,
+  currentUserTotpEnabled,
+  initialStepUpValidUntil,
 }: UsersClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
   const [users, setUsers] = useState<ManagedUserItem[]>(initialUsers);
+  const [stepUpValidUntil, setStepUpValidUntil] = useState<string | null>(
+    initialStepUpValidUntil
+  );
+  const [nowTimestamp, setNowTimestamp] = useState<number>(() => Date.now());
+  const [stepUpPrompt, setStepUpPrompt] = useState<{
+    label: string;
+    run: (totpCode: string) => void;
+  } | null>(null);
+  const [stepUpError, setStepUpError] = useState<string | null>(null);
 
   useEffect(() => {
     setUsers(initialUsers);
   }, [initialUsers]);
+
+  useEffect(() => {
+    setStepUpValidUntil(initialStepUpValidUntil);
+    setNowTimestamp(Date.now());
+  }, [initialStepUpValidUntil]);
+
+  useEffect(() => {
+    if (!stepUpValidUntil) return;
+    const timer = window.setInterval(() => {
+      setNowTimestamp(Date.now());
+    }, 15000);
+    return () => window.clearInterval(timer);
+  }, [stepUpValidUntil]);
+
+  const stepUpRemainingMinutes = useMemo(() => {
+    if (!currentUserTotpEnabled || !stepUpValidUntil) return 0;
+    const diffMs = new Date(stepUpValidUntil).getTime() - nowTimestamp;
+    if (Number.isNaN(diffMs) || diffMs <= 0) return 0;
+    return Math.ceil(diffMs / 60000);
+  }, [currentUserTotpEnabled, stepUpValidUntil, nowTimestamp]);
+
+  const isStepUpActive = stepUpRemainingMinutes > 0;
 
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilterValue>('ALL');
@@ -178,6 +216,9 @@ export default function UsersClient({
   const [resetPassword, setResetPassword] = useState('');
   const [showResetPassword, setShowResetPassword] = useState(false);
   const [resetError, setResetError] = useState<string | null>(null);
+  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
+  const resetConfirmCancelRef = useRef<HTMLButtonElement | null>(null);
+  const resetSubmitButtonRef = useRef<HTMLButtonElement | null>(null);
   const [resetSummary, setResetSummary] =
     useState<ResetCredentialsSummary | null>(null);
 
@@ -213,10 +254,25 @@ export default function UsersClient({
 
   const closeResetModal = () => {
     if (isPending && !resetSummary) return;
+    setIsResetConfirmOpen(false);
     setResettingUser(null);
     setResetSummary(null);
     setResetError(null);
     setCopiedKey(null);
+  };
+
+  useEffect(() => {
+    if (isResetConfirmOpen) {
+      resetConfirmCancelRef.current?.focus();
+    }
+  }, [isResetConfirmOpen]);
+
+  const closeResetConfirmModal = () => {
+    if (isPending) return;
+    setIsResetConfirmOpen(false);
+    requestAnimationFrame(() => {
+      resetSubmitButtonRef.current?.focus();
+    });
   };
 
   const closeToggleModal = () => {
@@ -231,13 +287,23 @@ export default function UsersClient({
     setDeleteError(null);
   };
 
+  const closeStepUpModal = () => {
+    if (isPending) return;
+    setStepUpPrompt(null);
+    setStepUpError(null);
+  };
+
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || isPending) return;
-      if (deletingUser) {
+      if (stepUpPrompt) {
+        closeStepUpModal();
+      } else if (deletingUser) {
         closeDeleteModal();
       } else if (togglingTarget) {
         closeToggleModal();
+      } else if (isResetConfirmOpen) {
+        closeResetConfirmModal();
       } else if (resettingUser) {
         closeResetModal();
       } else if (editingUser) {
@@ -259,8 +325,10 @@ export default function UsersClient({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [
     isPending,
+    stepUpPrompt,
     deletingUser,
     togglingTarget,
+    isResetConfirmOpen,
     resettingUser,
     editingUser,
     isAddOpen,
@@ -441,6 +509,7 @@ export default function UsersClient({
     setResetPassword('');
     setShowResetPassword(false);
     setResetError(null);
+    setIsResetConfirmOpen(false);
     setResetSummary(null);
     setCopiedKey(null);
     setResettingUser(user);
@@ -492,6 +561,70 @@ export default function UsersClient({
     }
   };
 
+  const executeCreateUser = (totpCode?: string) => {
+    const trimmedName = createName.trim();
+    const trimmedEmail = createEmail.trim().toLowerCase();
+
+    startTransition(async () => {
+      const result = await createUserAction({
+        name: trimmedName,
+        email: trimmedEmail,
+        role: createRole,
+        temporaryPassword: createPassword,
+        adminPassword:
+          !currentUserTotpEnabled && createRole === 'SUPER_ADMIN'
+            ? createAdminPassword
+            : undefined,
+        totpCode,
+      });
+
+      if (result.stepUpValidUntil) {
+        setStepUpValidUntil(result.stepUpValidUntil);
+        setNowTimestamp(Date.now());
+      }
+
+      if (!result.success || !result.data) {
+        if (result.code === 'TOTP_REQUIRED') {
+          if (totpCode) {
+            setStepUpError(
+              result.error || 'Kode Google Authenticator tidak valid.'
+            );
+          } else {
+            setStepUpValidUntil(null);
+            setStepUpError(null);
+            setStepUpPrompt({
+              label: `Buat akun baru (${trimmedName}, ${ROLE_LABELS[createRole]})`,
+              run: (code) => executeCreateUser(code),
+            });
+          }
+          return;
+        }
+
+        setStepUpPrompt(null);
+        setStepUpError(null);
+        setCreateError(result.error || 'Gagal membuat akun pengguna baru.');
+        return;
+      }
+
+      setStepUpPrompt(null);
+      setStepUpError(null);
+      setUsers((prev) => [...prev, result.data!]);
+      setCreateAdminPassword('');
+      setShowCreateAdminPassword(false);
+      setCreatedSummary({
+        name: result.data.name,
+        email: result.data.email,
+        role: result.data.role,
+        temporaryPassword: createPassword,
+      });
+      setToast({
+        type: 'success',
+        message: `Akun ${result.data.name} berhasil ditambahkan.`,
+      });
+      router.refresh();
+    });
+  };
+
   const handleCreateSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setCreateError(null);
@@ -512,40 +645,89 @@ export default function UsersClient({
       setCreateError('Kata sandi sementara wajib diisi.');
       return;
     }
-    if (createRole === 'SUPER_ADMIN' && !createAdminPassword) {
+    if (
+      !currentUserTotpEnabled &&
+      createRole === 'SUPER_ADMIN' &&
+      !createAdminPassword
+    ) {
       setCreateError(
         'Konfirmasi kata sandi Super Admin Utama wajib diisi.'
       );
       return;
     }
 
+    if (currentUserTotpEnabled && !isStepUpActive) {
+      setStepUpError(null);
+      setStepUpPrompt({
+        label: `Buat akun baru (${trimmedName}, ${ROLE_LABELS[createRole]})`,
+        run: (code) => executeCreateUser(code),
+      });
+      return;
+    }
+
+    executeCreateUser();
+  };
+
+  const executeUpdateUser = (totpCode?: string) => {
+    if (!editingUser) return;
+
+    const trimmedName = editName.trim();
+    const trimmedEmail = editEmail.trim().toLowerCase();
+    const isPromotingToSuperAdmin =
+      editingUser.role !== 'SUPER_ADMIN' && editRole === 'SUPER_ADMIN';
+
     startTransition(async () => {
-      const result = await createUserAction({
+      const result = await updateUserAction({
+        userId: editingUser.id,
         name: trimmedName,
         email: trimmedEmail,
-        role: createRole,
-        temporaryPassword: createPassword,
+        role: editRole,
         adminPassword:
-          createRole === 'SUPER_ADMIN' ? createAdminPassword : undefined,
+          !currentUserTotpEnabled && isPromotingToSuperAdmin
+            ? editAdminPassword
+            : undefined,
+        totpCode,
       });
 
+      if (result.stepUpValidUntil) {
+        setStepUpValidUntil(result.stepUpValidUntil);
+        setNowTimestamp(Date.now());
+      }
+
       if (!result.success || !result.data) {
-        setCreateError(result.error || 'Gagal membuat akun pengguna baru.');
+        if (result.code === 'TOTP_REQUIRED') {
+          if (totpCode) {
+            setStepUpError(
+              result.error || 'Kode Google Authenticator tidak valid.'
+            );
+          } else {
+            setStepUpValidUntil(null);
+            setStepUpError(null);
+            setStepUpPrompt({
+              label: `Ubah jabatan ${editingUser.name} menjadi Super Admin`,
+              run: (code) => executeUpdateUser(code),
+            });
+          }
+          return;
+        }
+
+        setStepUpPrompt(null);
+        setStepUpError(null);
+        setEditError(result.error || 'Gagal memperbarui data akun.');
         return;
       }
 
-      setUsers((prev) => [...prev, result.data!]);
-      setCreateAdminPassword('');
-      setShowCreateAdminPassword(false);
-      setCreatedSummary({
-        name: result.data.name,
-        email: result.data.email,
-        role: result.data.role,
-        temporaryPassword: createPassword,
-      });
+      setStepUpPrompt(null);
+      setStepUpError(null);
+      setUsers((prev) =>
+        prev.map((item) => (item.id === result.data!.id ? result.data! : item))
+      );
+      setEditingUser(null);
+      setEditAdminPassword('');
+      setShowEditAdminPassword(false);
       setToast({
         type: 'success',
-        message: `Akun ${result.data.name} berhasil ditambahkan.`,
+        message: `Data akun ${result.data.name} berhasil diperbarui.`,
       });
       router.refresh();
     });
@@ -569,39 +751,27 @@ export default function UsersClient({
       setEditError('Alamat email wajib diisi.');
       return;
     }
-    if (isPromotingToSuperAdmin && !editAdminPassword) {
+    if (
+      !currentUserTotpEnabled &&
+      isPromotingToSuperAdmin &&
+      !editAdminPassword
+    ) {
       setEditError(
         'Konfirmasi kata sandi Super Admin Utama wajib diisi.'
       );
       return;
     }
 
-    startTransition(async () => {
-      const result = await updateUserAction({
-        userId: editingUser.id,
-        name: trimmedName,
-        email: trimmedEmail,
-        role: editRole,
-        adminPassword: isPromotingToSuperAdmin ? editAdminPassword : undefined,
+    if (isPromotingToSuperAdmin && currentUserTotpEnabled && !isStepUpActive) {
+      setStepUpError(null);
+      setStepUpPrompt({
+        label: `Ubah jabatan ${editingUser.name} menjadi Super Admin`,
+        run: (code) => executeUpdateUser(code),
       });
+      return;
+    }
 
-      if (!result.success || !result.data) {
-        setEditError(result.error || 'Gagal memperbarui data akun.');
-        return;
-      }
-
-      setUsers((prev) =>
-        prev.map((item) => (item.id === result.data!.id ? result.data! : item))
-      );
-      setEditingUser(null);
-      setEditAdminPassword('');
-      setShowEditAdminPassword(false);
-      setToast({
-        type: 'success',
-        message: `Data akun ${result.data.name} berhasil diperbarui.`,
-      });
-      router.refresh();
-    });
+    executeUpdateUser();
   };
 
   const handleResetSubmit = (event: React.FormEvent<HTMLFormElement>) => {
@@ -614,18 +784,69 @@ export default function UsersClient({
       return;
     }
 
+    if (resetPassword.length < 8) {
+      setResetError('Kata sandi baru minimal harus terdiri dari 8 karakter.');
+      return;
+    }
+
+    if (new TextEncoder().encode(resetPassword).length > 72) {
+      setResetError('Kata sandi baru terlalu panjang (maksimal 72 karakter).');
+      return;
+    }
+
+    if (!/[a-zA-Z]/.test(resetPassword) || !/\d/.test(resetPassword)) {
+      setResetError(
+        'Kata sandi baru wajib mengandung kombinasi huruf dan angka.'
+      );
+      return;
+    }
+
+    setIsResetConfirmOpen(true);
+  };
+
+  const executeResetPassword = (totpCode?: string) => {
+    if (!resettingUser || !resetPassword) return;
+    setResetError(null);
+
     startTransition(async () => {
       const result = await resetUserPasswordAction({
         userId: resettingUser.id,
         temporaryPassword: resetPassword,
+        totpCode,
       });
 
+      if (result.stepUpValidUntil) {
+        setStepUpValidUntil(result.stepUpValidUntil);
+        setNowTimestamp(Date.now());
+      }
+
       if (!result.success) {
+        if (result.code === 'TOTP_REQUIRED') {
+          if (totpCode) {
+            setStepUpError(
+              result.error || 'Kode Google Authenticator tidak valid.'
+            );
+          } else {
+            setStepUpValidUntil(null);
+            setStepUpError(null);
+            setStepUpPrompt({
+              label: `Reset kata sandi akun ${resettingUser.name}`,
+              run: (code) => executeResetPassword(code),
+            });
+          }
+          return;
+        }
+
+        setStepUpPrompt(null);
+        setStepUpError(null);
+        setIsResetConfirmOpen(false);
         setResetError(result.error || 'Gagal mereset kata sandi pengguna.');
         return;
       }
 
       const nowIso = new Date().toISOString();
+      setStepUpPrompt(null);
+      setStepUpError(null);
       setUsers((prev) =>
         prev.map((item) =>
           item.id === resettingUser.id
@@ -638,6 +859,7 @@ export default function UsersClient({
             : item
         )
       );
+      setIsResetConfirmOpen(false);
       setResetSummary({
         name: resettingUser.name,
         email: resettingUser.email,
@@ -649,6 +871,20 @@ export default function UsersClient({
       });
       router.refresh();
     });
+  };
+
+  const handleConfirmResetPassword = () => {
+    if (!resettingUser || !resetPassword) return;
+    if (currentUserTotpEnabled && !isStepUpActive) {
+      setStepUpError(null);
+      setStepUpPrompt({
+        label: `Reset kata sandi akun ${resettingUser.name}`,
+        run: (code) => executeResetPassword(code),
+      });
+      return;
+    }
+
+    executeResetPassword();
   };
 
   const handleConfirmToggleStatus = () => {
@@ -752,6 +988,40 @@ export default function UsersClient({
           </button>
         </div>
       </div>
+
+      {!currentUserTotpEnabled ? (
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-950">
+          <div className="flex items-start gap-2.5">
+            <ShieldCheck
+              size={17}
+              aria-hidden="true"
+              className="mt-0.5 shrink-0 text-amber-800"
+            />
+            <p className="leading-relaxed">
+              Google Authenticator belum aktif pada akun Super Admin Anda. Aktifkan untuk mengamankan pembuatan akun, reset kata sandi, dan promosi Super Admin.
+            </p>
+          </div>
+          <Link
+            href="/admin/profil#google-authenticator"
+            className="inline-flex items-center justify-center self-start sm:self-center shrink-0 min-h-[44px] rounded-xl border border-amber-300 bg-white px-3.5 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-100/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447]"
+          >
+            Aktifkan di Profil
+          </Link>
+        </div>
+      ) : (
+        isStepUpActive && (
+          <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs font-medium text-emerald-950">
+            <ShieldCheck
+              size={16}
+              aria-hidden="true"
+              className="shrink-0 text-[#12803d]"
+            />
+            <span>
+              Verifikasi Google Authenticator aktif untuk sesi ini (tersisa sekitar {stepUpRemainingMinutes} menit).
+            </span>
+          </div>
+        )
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">
         <div className="sm:col-span-2 lg:col-span-6 bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 flex items-start justify-between gap-4 shadow-xs">
@@ -1659,7 +1929,9 @@ export default function UsersClient({
                   </div>
                 </div>
 
-                {currentUserIsPrimary && createRole === 'SUPER_ADMIN' && (
+                {!currentUserTotpEnabled &&
+                  currentUserIsPrimary &&
+                  createRole === 'SUPER_ADMIN' && (
                   <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50/70 p-4">
                     <p className="text-xs text-amber-950 leading-relaxed">
                       Anda akan membuat akun <strong>Super Admin</strong> baru.
@@ -1894,7 +2166,8 @@ export default function UsersClient({
                 )}
               </div>
 
-              {currentUserIsPrimary &&
+              {!currentUserTotpEnabled &&
+                currentUserIsPrimary &&
                 editingUser.role !== 'SUPER_ADMIN' &&
                 editRole === 'SUPER_ADMIN' && (
                   <div className="space-y-3 rounded-xl border border-amber-300 bg-amber-50/70 p-4">
@@ -2183,6 +2456,7 @@ export default function UsersClient({
                     Batal
                   </button>
                   <button
+                    ref={resetSubmitButtonRef}
                     type="submit"
                     disabled={isPending}
                     className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#12803d] hover:bg-[#0e6b32] active:bg-[#0b5628] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] focus-visible:ring-offset-2 motion-reduce:transition-none"
@@ -2203,6 +2477,88 @@ export default function UsersClient({
                 </div>
               </form>
             )}
+          </div>
+        </div>
+      )}
+
+      {resettingUser && !resetSummary && isResetConfirmOpen && (
+        <div
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              closeResetConfirmModal();
+            }
+          }}
+          className="fixed inset-0 z-[60] bg-slate-900/50 flex items-center justify-center p-4"
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-reset-confirm-title"
+            className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 shadow-xl space-y-4 max-h-[90dvh] overflow-y-auto"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2
+                  id="modal-reset-confirm-title"
+                  className="text-base sm:text-lg font-bold text-[#172135] tracking-tight"
+                >
+                  Konfirmasi Reset Kata Sandi
+                </h2>
+                <p className="text-xs text-[#566276] mt-0.5 break-all">
+                  {resettingUser.name} ({resettingUser.email})
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={closeResetConfirmModal}
+                aria-label="Tutup dialog konfirmasi reset kata sandi"
+                className="w-11 h-11 rounded-xl flex items-center justify-center text-[#566276] hover:text-[#172135] hover:bg-slate-100 active:bg-slate-200/70 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] motion-reduce:transition-none"
+              >
+                <X size={18} aria-hidden="true" />
+              </button>
+            </div>
+
+            <p className="text-xs sm:text-sm text-[#566276] leading-relaxed">
+              Apakah Anda yakin ingin mereset kata sandi untuk{' '}
+              <strong className="text-[#172135]">{resettingUser.name}</strong>?
+            </p>
+
+            <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 leading-relaxed">
+              Seluruh sesi login aktif milik pengguna ini akan langsung dicabut,
+              dan pengguna wajib membuat kata sandi baru saat masuk kembali.
+            </div>
+
+            <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2.5 pt-2">
+              <button
+                ref={resetConfirmCancelRef}
+                type="button"
+                disabled={isPending}
+                onClick={closeResetConfirmModal}
+                className="inline-flex items-center justify-center min-h-[44px] px-4 py-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 active:bg-slate-200/70 text-xs sm:text-sm font-semibold text-[#172135] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] motion-reduce:transition-none"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isPending}
+                onClick={handleConfirmResetPassword}
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#12803d] hover:bg-[#0e6b32] active:bg-[#0b5628] text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-65 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] focus-visible:ring-offset-2 motion-reduce:transition-none"
+              >
+                {isPending ? (
+                  <>
+                    <Loader2
+                      size={16}
+                      aria-hidden="true"
+                      className="animate-spin motion-reduce:animate-none"
+                    />
+                    <span>Mereset Sandi...</span>
+                  </>
+                ) : (
+                  <span>Ya, Reset Kata Sandi</span>
+                )}
+              </button>
+            </div>
           </div>
         </div>
       )}
@@ -2403,6 +2759,18 @@ export default function UsersClient({
           </div>
         </div>
       )}
+
+      <TotpStepUpModal
+        open={Boolean(stepUpPrompt)}
+        actionLabel={stepUpPrompt?.label ?? ''}
+        isPending={isPending}
+        error={stepUpError}
+        onClose={closeStepUpModal}
+        onSubmit={(code) => {
+          setStepUpError(null);
+          stepUpPrompt?.run(code);
+        }}
+      />
     </div>
   );
 }
