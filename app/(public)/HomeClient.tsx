@@ -18,6 +18,7 @@ import { getAnnouncements, AnnouncementItem } from '@/lib/announcements'
 import { fetchNews } from '@/lib/news'
 import { normalizeYoutubeEmbedUrl } from '@/lib/site-settings/defaults'
 import { sanitizeSafeUrl } from '@/lib/security/sanitize'
+import PdfViewer from '@/components/PdfViewer'
 import type {
   SiteSettingsMap,
   HeroSettings,
@@ -898,7 +899,7 @@ function Opd({
 
       {isModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
+          className="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm flex items-center justify-center p-4"
           onClick={(e) => {
             if (e.target === e.currentTarget) closeModal()
           }}
@@ -1198,7 +1199,16 @@ function TransparansiDokumen() {
     useState<TransparansiDoc | null>(null)
   const [downloadConfirm, setDownloadConfirm] =
     useState<TransparansiDoc | null>(null)
+  const [useMobilePdfViewer, setUseMobilePdfViewer] = useState(false)
   const totalPages = Math.ceil(documents.length / itemsPerPage)
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 1023px), (pointer: coarse)')
+    const updatePdfMode = () => setUseMobilePdfViewer(mq.matches)
+    updatePdfMode()
+    mq.addEventListener('change', updatePdfMode)
+    return () => mq.removeEventListener('change', updatePdfMode)
+  }, [])
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 767px)')
@@ -1288,6 +1298,21 @@ function TransparansiDokumen() {
       document.body.style.overflow = ''
     }
   }, [selectedDocument])
+
+  useEffect(() => {
+    if (!selectedDocument && !downloadConfirm) return
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (downloadConfirm) {
+          setDownloadConfirm(null)
+        } else {
+          setSelectedDocument(null)
+        }
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [selectedDocument, downloadConfirm])
 
   return (
     <section
@@ -1397,23 +1422,29 @@ function TransparansiDokumen() {
 
         {selectedDocument && (
           <div
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4 pt-24 md:pt-28"
+            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-5"
             onClick={handleCloseModal}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="transparansi-modal-title"
           >
             <div
-              className="bg-[#fafafa] rounded-2xl shadow-2xl max-w-6xl w-full max-h-[90vh] flex flex-col overflow-hidden animate-[fadeInUp_0.3s_ease-out]"
+              className="bg-[#fafafa] rounded-2xl shadow-2xl max-w-6xl w-full max-h-[85dvh] sm:max-h-[88dvh] lg:h-[85dvh] flex flex-col overflow-hidden animate-[fadeInUp_0.3s_ease-out]"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="p-5 md:p-8 flex flex-col flex-1 min-h-0">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1 min-h-0">
-                  <div className="lg:col-span-5 flex flex-col gap-5 pr-0 md:pr-2">
+              <div className="p-4 sm:p-5 md:p-6 flex flex-col flex-1 min-h-0 overflow-y-auto lg:overflow-hidden overscroll-contain">
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 lg:gap-6 flex-1 min-h-0">
+                  <div className="lg:col-span-4 flex flex-col gap-3 sm:gap-4 lg:gap-5 pr-0 lg:pr-2 lg:overflow-y-auto">
                     <div>
-                      <div className="mb-3">
-                        <span className="inline-block bg-[#f1f5f9] text-[#475569] text-xs font-medium px-4 py-1.5 rounded-md">
+                      <div className="mb-2 sm:mb-3">
+                        <span className="inline-block bg-[#f1f5f9] text-[#475569] text-xs font-medium px-3 py-1 sm:px-4 sm:py-1.5 rounded-md">
                           {selectedDocument.category}
                         </span>
                       </div>
-                      <h2 className="text-xl md:text-2xl font-bold text-[#159447] leading-snug">
+                      <h2
+                        id="transparansi-modal-title"
+                        className="text-lg sm:text-xl md:text-2xl font-bold text-[#159447] leading-snug break-words"
+                      >
                         {selectedDocument.title}
                       </h2>
                     </div>
@@ -1424,6 +1455,7 @@ function TransparansiDokumen() {
                           fill="none"
                           stroke="currentColor"
                           viewBox="0 0 24 24"
+                          aria-hidden="true"
                         >
                           <path
                             strokeLinecap="round"
@@ -1432,11 +1464,11 @@ function TransparansiDokumen() {
                             d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
                           />
                         </svg>
-                        <span className="text-xs text-[#94a3b8] font-medium">
+                        <span className="text-xs text-[#64748b] font-medium">
                           Deskripsi Program
                         </span>
                       </div>
-                      <p className="text-[#334155] text-sm md:text-sm pl-6 leading-relaxed">
+                      <p className="text-[#334155] text-sm pl-6 leading-relaxed break-words">
                         {selectedDocument.description}
                       </p>
                     </div>
@@ -1448,6 +1480,7 @@ function TransparansiDokumen() {
                           fill="none"
                           stroke="currentColor"
                           viewBox="0 0 24 24"
+                          aria-hidden="true"
                         >
                           <path
                             strokeLinecap="round"
@@ -1456,84 +1489,94 @@ function TransparansiDokumen() {
                             d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"
                           />
                         </svg>
-                        <span className="text-xs text-[#94a3b8] font-medium">
+                        <span className="text-xs text-[#64748b] font-medium">
                           Tanggal Pemberlakuan
                         </span>
                       </div>
-                      <p className="text-[#334155] text-sm md:text-sm pl-6">
+                      <p className="text-[#334155] text-sm pl-6">
                         {selectedDocument.date}
                       </p>
                     </div>
                   </div>
 
-                  <div className="lg:col-span-7 h-full min-h-[300px] bg-white border-2 border-gray-100 rounded-xl overflow-hidden shadow-sm">
-                    {selectedDocument.pdfUrl ? (
-                      <embed
-                        src={selectedDocument.pdfUrl}
-                        type="application/pdf"
-                        width="100%"
-                        height="100%"
-                        className="w-full h-full"
-                      />
-                    ) : (
+                  <div className="lg:col-span-8 h-[45dvh] min-h-[260px] sm:h-[50dvh] lg:h-full lg:min-h-0 bg-white border-2 border-gray-100 rounded-xl overflow-hidden shadow-sm">
+                    {!selectedDocument.pdfUrl ? (
                       <div className="flex items-center justify-center h-full text-slate-400 text-sm">
                         Dokumen tidak tersedia
                       </div>
+                    ) : useMobilePdfViewer ? (
+                      <PdfViewer
+                        url={selectedDocument.pdfUrl}
+                        title={selectedDocument.title}
+                      />
+                    ) : (
+                      <iframe
+                        src={selectedDocument.pdfUrl}
+                        title={selectedDocument.title}
+                        className="block w-full h-full border-0"
+                      />
                     )}
                   </div>
                 </div>
               </div>
 
-              <div className="border-t border-gray-200 px-5 py-3.5 bg-white shrink-0">
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="border-t border-gray-200 px-4 py-3 sm:px-5 sm:py-3.5 bg-white shrink-0">
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-2.5 sm:gap-4">
                   <div className="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-start">
                     <button
+                      type="button"
                       onClick={handlePrevDocument}
                       disabled={getCurrentDocumentIndex() === 1}
-                      className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors ${
+                      aria-label="Dokumen sebelumnya"
+                      className={`flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors ${
                         getCurrentDocumentIndex() === 1
                           ? 'cursor-not-allowed bg-gray-100 text-gray-400'
-                          : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
+                          : 'cursor-pointer bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
                       }`}
                     >
-                      <ChevronLeft size={16} />
+                      <ChevronLeft size={16} aria-hidden="true" />
                       <span className="hidden sm:inline">Sebelumnya</span>
                     </button>
 
-                    <span className="text-xs text-[#94a3b8] font-semibold mx-1">
+                    <span className="text-xs text-[#64748b] font-semibold mx-1">
                       {getCurrentDocumentIndex()} / {documents.length}
                     </span>
 
                     <button
+                      type="button"
                       onClick={handleNextDocument}
                       disabled={getCurrentDocumentIndex() === documents.length}
-                      className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors ${
+                      aria-label="Dokumen selanjutnya"
+                      className={`flex items-center justify-center gap-1.5 min-h-[44px] min-w-[44px] px-3 py-2 rounded-lg text-xs md:text-sm font-medium transition-colors ${
                         getCurrentDocumentIndex() === documents.length
                           ? 'cursor-not-allowed bg-gray-100 text-gray-400'
-                          : 'bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
+                          : 'cursor-pointer bg-white border border-gray-300 text-gray-700 hover:bg-gray-50'
                       }`}
                     >
                       <span className="hidden sm:inline">Selanjutnya</span>
-                      <ChevronRight size={16} />
+                      <ChevronRight size={16} aria-hidden="true" />
                     </button>
                   </div>
 
-                  <div className="flex items-center gap-3 w-full sm:w-auto justify-end">
+                  <div className="flex items-center gap-2.5 sm:gap-3 w-full sm:w-auto justify-end">
                     <button
+                      type="button"
                       onClick={handleCloseModal}
-                      className="px-4 py-2 text-xs md:text-sm rounded-lg border-2 border-[#159447] text-[#159447] font-bold hover:bg-[#159447]/5 transition-colors"
+                      className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2 text-xs md:text-sm rounded-lg border-2 border-[#159447] text-[#159447] font-bold hover:bg-[#159447]/5 transition-colors cursor-pointer"
                     >
                       Tutup
                     </button>
                     <button
+                      type="button"
                       onClick={() => setDownloadConfirm(selectedDocument)}
-                      className="px-4 py-2 text-xs md:text-sm rounded-lg bg-[#159447] text-white font-bold hover:bg-[#0f7a36] shadow-md transition-all flex items-center gap-1.5"
+                      className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2 text-xs md:text-sm rounded-lg bg-[#159447] text-white font-bold hover:bg-[#0f7a36] shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                     >
                       <svg
                         className="w-4 h-4"
                         fill="none"
                         stroke="currentColor"
                         viewBox="0 0 24 24"
+                        aria-hidden="true"
                       >
                         <path
                           strokeLinecap="round"

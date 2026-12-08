@@ -41,7 +41,7 @@ export default function ScrollToTop() {
       type="button"
       onClick={scrollToTop}
       aria-label="Kembali ke atas"
-      className={`fixed bottom-6 right-6 z-50 size-[52px] rounded-full bg-white shadow-lg hover:shadow-xl active:scale-90 transition-all duration-300 cursor-pointer ${
+      className={`fixed bottom-6 right-6 z-40 size-[52px] rounded-full bg-white shadow-lg hover:shadow-xl active:scale-90 transition-all duration-300 cursor-pointer ${
         isVisible
           ? 'opacity-100 translate-y-0'
           : 'opacity-0 translate-y-4 pointer-events-none'
