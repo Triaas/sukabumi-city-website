@@ -82,6 +82,10 @@ async function runMigrationAndSeed(): Promise<void> {
       )
     `);
 
+    await pool.query(
+      `DELETE FROM public.site_settings WHERE section_key = 'welcome'`
+    );
+
     const keys = Object.keys(DEFAULT_SITE_SETTINGS) as SiteSectionKey[];
     for (const key of keys) {
       await pool.query(

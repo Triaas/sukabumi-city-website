@@ -19,10 +19,10 @@ import { fetchNews } from '@/lib/news'
 import { normalizeYoutubeEmbedUrl } from '@/lib/site-settings/defaults'
 import { sanitizeSafeUrl } from '@/lib/security/sanitize'
 import PdfViewer from '@/components/PdfViewer'
+import HomePopupModal from '@/components/HomePopupModal'
 import type {
   SiteSettingsMap,
   HeroSettings,
-  WelcomeSettings,
   ProfileSettings,
   MediaSettings,
   OpdSettings,
@@ -111,45 +111,6 @@ function Hero({ settings }: { settings: HeroSettings }) {
           <p className="mt-4 text-base leading-relaxed text-white/85 sm:mt-5 sm:text-lg md:text-xl">
             {settings.subtitle}
           </p>
-        </div>
-      </div>
-    </section>
-  )
-}
-
-function Welcome({ settings }: { settings: WelcomeSettings }) {
-  return (
-    <section className="bg-white px-4 py-8 md:px-8 lg:px-12 md:py-16">
-      <div className="mx-auto max-w-[1400px] grid grid-cols-12 items-center gap-4 md:gap-6 lg:flex lg:flex-row lg:justify-between lg:gap-8">
-        <div className="col-span-7 sm:col-span-8 order-2 lg:order-1 w-full lg:w-[360px] xl:w-[440px] lg:shrink-0 aspect-[4/3] rounded-2xl sm:rounded-3xl bg-[#eff4f8] shadow-sm overflow-hidden flex items-center justify-center">
-          {settings.leftContainerImage ? (
-            <img
-              src={settings.leftContainerImage}
-              alt={settings.leftContainerAlt || 'Sambutan Kota Sukabumi'}
-              className="w-full h-full object-cover"
-            />
-          ) : (
-            <span className="text-sm font-medium text-slate-400">Foto</span>
-          )}
-        </div>
-
-        <div className="col-span-12 order-1 lg:order-2 lg:flex-1 lg:min-w-0 w-full max-w-[360px] md:max-w-[460px] lg:max-w-[560px] mx-auto relative z-10 lg:self-end">
-          <img
-            src={settings.leaderImage || '/images/walikota dan wakil.png'}
-            className="w-full h-auto"
-            alt={settings.leaderAlt || 'Walikota dan Wakil Walikota Sukabumi'}
-          />
-        </div>
-
-        <div className="col-span-5 sm:col-span-4 order-3 lg:order-3 lg:flex-1 lg:min-w-0 w-full max-w-[140px] sm:max-w-[180px] lg:max-w-[240px] xl:max-w-[300px] mx-auto self-center">
-          <img
-            src={settings.sloganImage || '/images/Iman.png'}
-            alt={
-              settings.sloganAlt ||
-              'IMAN - Inovatif, Mandiri, Agamis, Nasionalis'
-            }
-            className="w-full h-auto object-contain"
-          />
         </div>
       </div>
     </section>
@@ -1887,8 +1848,8 @@ export default function HomeClient({
 
   return (
     <main className="min-h-screen bg-white">
+      <HomePopupModal settings={settings.popup} />
       <Hero settings={settings.hero} />
-      <Welcome settings={settings.welcome} />
 
       <div className="bg-white">
         <Profile settings={settings.profile} />

@@ -212,22 +212,24 @@ test.describe('Pengaturan Beranda Super Admin (/admin/pengaturan)', () => {
     await expect(opdSection).not.toContainText('Disnaker E2E Test')
   })
 
-  test('6. Upload File Gambar Fisik & Pembersihan Aset: upload di Welcome, verifikasi di /, reset & hapus file', async ({
+  test('6. Pop-up Beranda: upload gambar, aktifkan + tautan, verifikasi tampil sekali per sesi di /, lalu reset & hapus file', async ({
     page,
   }) => {
-    await page.getByRole('tab', { name: /Welcome \(Foto\)/i }).click()
+    await page.getByRole('tab', { name: /Pop-up Beranda/i }).click()
 
     let uploadedSrc: string | null = null
 
     try {
-      await page.locator('#upload-left-container').setInputFiles({
-        name: 'e2e-test-upload.png',
+      await page.locator('#upload-popup-image').setInputFiles({
+        name: 'e2e-test-popup.png',
         mimeType: 'image/png',
         buffer: ONE_BY_ONE_PNG,
       })
 
       await expect(
-        page.getByRole('status').filter({ hasText: /Foto berhasil diunggah/i })
+        page
+          .getByRole('status')
+          .filter({ hasText: /Gambar pop-up berhasil diunggah/i })
       ).toBeVisible()
 
       const uploadedPreviewImg = page
@@ -237,31 +239,57 @@ test.describe('Pengaturan Beranda Super Admin (/admin/pengaturan)', () => {
       uploadedSrc = await uploadedPreviewImg.getAttribute('src')
       expect(uploadedSrc).toMatch(/^\/uploads\/site\/.+\.png$/)
 
+      const toggleSwitch = page.locator('#popup-enabled-toggle')
+      if ((await toggleSwitch.getAttribute('aria-checked')) !== 'true') {
+        await toggleSwitch.click()
+      }
+
+      await page.locator('#popup-href').fill('/berita')
+
       await page.getByRole('button', { name: 'Simpan Perubahan' }).click()
       await expect(
         page
           .getByRole('status')
-          .filter({ hasText: /Foto pada bagian Welcome berhasil diperbarui/i })
+          .filter({ hasText: /Pengaturan Pop-up Beranda berhasil diperbarui/i })
       ).toBeVisible()
 
-      // Verifikasi gambar tampil di beranda (/) dan termuat valid (naturalWidth > 0)
+      // Verifikasi pop-up tampil di beranda (/) dengan gambar valid, clickable hyperlink, tanpa tombol "Buka"
       await page.goto('/')
-      const publicWelcomeImg = page.locator(`img[src="${uploadedSrc}"]`).first()
-      await expect(publicWelcomeImg).toBeVisible()
-      const naturalWidth = await publicWelcomeImg.evaluate(
+      const popupDialog = page.getByRole('dialog', {
+        name: /Informasi Pemerintah Kota Sukabumi/i,
+      })
+      await expect(popupDialog).toBeVisible()
+      await expect(
+        popupDialog.getByRole('button', { name: /^Buka$/i })
+      ).toHaveCount(0)
+
+      const popupLink = popupDialog.locator('a[href="/berita"]')
+      await expect(popupLink).toBeVisible()
+
+      const publicPopupImg = popupLink.locator(`img[src="${uploadedSrc}"]`)
+      await expect(publicPopupImg).toBeVisible()
+      const naturalWidth = await publicPopupImg.evaluate(
         (img: HTMLImageElement) => img.naturalWidth
       )
       expect(naturalWidth).toBeGreaterThan(0)
+
+      // Tutup pop-up lalu muat ulang: tidak boleh muncul lagi pada sesi yang sama
+      await popupDialog.getByRole('button', { name: /Tutup pop-up/i }).click()
+      await expect(popupDialog).toBeHidden()
+      await page.reload()
+      await expect(popupDialog).toBeHidden()
     } finally {
       await page.goto('/admin/pengaturan')
-      await page.getByRole('tab', { name: /Welcome \(Foto\)/i }).click()
+      await page.getByRole('tab', { name: /Pop-up Beranda/i }).click()
       await page.getByRole('button', { name: 'Reset ke Default' }).click()
       await page.getByRole('button', { name: 'Ya, Reset' }).click()
 
       await expect(
         page
           .getByRole('status')
-          .filter({ hasText: /Bagian Welcome berhasil dikembalikan ke pengaturan awal/i })
+          .filter({
+            hasText: /Pengaturan Pop-up Beranda berhasil dikembalikan ke default/i,
+          })
       ).toBeVisible()
 
       // Hapus file fisik hasil upload tes agar repositori tetap bersih

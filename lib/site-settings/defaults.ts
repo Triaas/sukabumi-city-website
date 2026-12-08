@@ -1,6 +1,6 @@
 import type {
   HeroSettings,
-  WelcomeSettings,
+  PopupSettings,
   ProfileSettings,
   MediaSettings,
   OpdSettings,
@@ -95,13 +95,10 @@ export const DEFAULT_HERO_SETTINGS: HeroSettings = {
   slideIntervalMs: 3000,
 };
 
-export const DEFAULT_WELCOME_SETTINGS: WelcomeSettings = {
-  leftContainerImage: '',
-  leftContainerAlt: 'Banner Sambutan Kota Sukabumi',
-  leaderImage: '/images/walikota dan wakil.png',
-  leaderAlt: 'Walikota dan Wakil Walikota Sukabumi',
-  sloganImage: '/images/Iman.png',
-  sloganAlt: 'IMAN - Inovatif, Mandiri, Agamis, Nasionalis',
+export const DEFAULT_POPUP_SETTINGS: PopupSettings = {
+  enabled: false,
+  imageUrl: '',
+  href: '',
 };
 
 export const DEFAULT_PROFILE_SETTINGS: ProfileSettings = {
@@ -1021,7 +1018,7 @@ export const DEFAULT_HEADER_FOOTER_SETTINGS: HeaderFooterSettings = {
 
 export const DEFAULT_SITE_SETTINGS: SiteSettingsMap = {
   hero: DEFAULT_HERO_SETTINGS,
-  welcome: DEFAULT_WELCOME_SETTINGS,
+  popup: DEFAULT_POPUP_SETTINGS,
   profile: DEFAULT_PROFILE_SETTINGS,
   media: DEFAULT_MEDIA_SETTINGS,
   opd: DEFAULT_OPD_SETTINGS,

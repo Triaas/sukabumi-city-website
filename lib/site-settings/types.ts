@@ -1,6 +1,6 @@
 export type SiteSectionKey =
   | 'hero'
-  | 'welcome'
+  | 'popup'
   | 'profile'
   | 'media'
   | 'opd'
@@ -15,13 +15,10 @@ export interface HeroSettings {
   slideIntervalMs: number;
 }
 
-export interface WelcomeSettings {
-  leftContainerImage: string;
-  leftContainerAlt: string;
-  leaderImage: string;
-  leaderAlt: string;
-  sloganImage: string;
-  sloganAlt: string;
+export interface PopupSettings {
+  enabled: boolean;
+  imageUrl: string;
+  href: string;
 }
 
 export interface ProfileCardItem {
@@ -123,7 +120,7 @@ export interface HeaderFooterSettings {
 
 export interface SiteSettingsMap {
   hero: HeroSettings;
-  welcome: WelcomeSettings;
+  popup: PopupSettings;
   profile: ProfileSettings;
   media: MediaSettings;
   opd: OpdSettings;

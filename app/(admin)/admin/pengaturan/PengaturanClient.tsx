@@ -15,7 +15,7 @@ import type { SiteSettingsMap } from '@/lib/site-settings/types'
 import ToastNotification from '@/components/ToastNotification'
 import ConfirmSaveDraftModal from '@/components/ConfirmSaveDraftModal'
 import HeroTab from './tabs/HeroTab'
-import WelcomeTab from './tabs/WelcomeTab'
+import PopupTab from './tabs/PopupTab'
 import ProfileTab from './tabs/ProfileTab'
 import MediaTab from './tabs/MediaTab'
 import OpdTab from './tabs/OpdTab'
@@ -24,7 +24,7 @@ import HeaderFooterTab from './tabs/HeaderFooterTab'
 
 type ActiveTabId =
   | 'hero'
-  | 'welcome'
+  | 'popup'
   | 'profile'
   | 'media'
   | 'opd'
@@ -48,9 +48,9 @@ const TABS: TabDefinition[] = [
     row: 'primary',
   },
   {
-    id: 'welcome',
-    label: 'Welcome (Foto)',
-    description: 'Foto kontainer kiri, Wali Kota & Wakil, serta logo IMAN',
+    id: 'popup',
+    label: 'Pop-up Beranda',
+    description: 'Gambar pop-up informasi & tautan saat pengunjung membuka beranda',
     icon: ImageIcon,
     row: 'primary',
   },
@@ -100,7 +100,7 @@ export default function PengaturanClient({
 }) {
   const validTabs: ActiveTabId[] = [
     'hero',
-    'welcome',
+    'popup',
     'profile',
     'media',
     'opd',
@@ -359,7 +359,7 @@ export default function PengaturanClient({
             Pengaturan Beranda Pengunjung
           </h1>
           <p className="mt-1 text-sm text-[#566276] leading-relaxed">
-            Kelola konten halaman utama, foto pimpinan, tautan video, serta identitas Header dan Footer.
+            Kelola konten halaman utama, pop-up beranda, tautan video, serta identitas Header dan Footer.
           </p>
         </div>
         <a
@@ -447,11 +447,11 @@ export default function PengaturanClient({
           />
         )}
 
-        {activeTab === 'welcome' && (
-          <WelcomeTab
-            initialData={settings.welcome}
-            onSaved={(newWelcome) =>
-              setSettings((prev) => ({ ...prev, welcome: newWelcome }))
+        {activeTab === 'popup' && (
+          <PopupTab
+            initialData={settings.popup}
+            onSaved={(newPopup) =>
+              setSettings((prev) => ({ ...prev, popup: newPopup }))
             }
             onNotify={showToast}
             onDirtyChange={handleDirtyChange}

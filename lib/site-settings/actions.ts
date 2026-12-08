@@ -70,7 +70,7 @@ interface SiteSettingRow {
 
 const VALID_SECTION_KEYS: SiteSectionKey[] = [
   'hero',
-  'welcome',
+  'popup',
   'profile',
   'media',
   'opd',
@@ -91,7 +91,7 @@ function revalidateAllSitePaths(): void {
 export async function getSiteSettings(): Promise<SiteSettingsMap> {
   const merged: SiteSettingsMap = {
     hero: { ...DEFAULT_SITE_SETTINGS.hero },
-    welcome: { ...DEFAULT_SITE_SETTINGS.welcome },
+    popup: { ...DEFAULT_SITE_SETTINGS.popup },
     profile: { ...DEFAULT_SITE_SETTINGS.profile },
     media: { ...DEFAULT_SITE_SETTINGS.media },
     opd: { ...DEFAULT_SITE_SETTINGS.opd },
@@ -135,11 +135,18 @@ export async function getSiteSettings(): Promise<SiteSettingsMap> {
           };
           break;
         }
-        case 'welcome': {
-          const welcomeData = rawData as Partial<SiteSettingsMap['welcome']>;
-          merged.welcome = {
-            ...DEFAULT_SITE_SETTINGS.welcome,
-            ...welcomeData,
+        case 'popup': {
+          const popupData = rawData as Partial<SiteSettingsMap['popup']>;
+          merged.popup = {
+            ...DEFAULT_SITE_SETTINGS.popup,
+            enabled: Boolean(popupData.enabled),
+            imageUrl: sanitizeOptionalAssetUrl(popupData.imageUrl),
+            href: sanitizeSafeUrl(popupData.href, {
+              allowRelative: true,
+              allowHttp: true,
+              allowHash: false,
+              fallback: '',
+            }),
           };
           break;
         }
@@ -243,15 +250,28 @@ export async function updateSiteSectionAction<K extends SiteSectionKey>(
         } as SiteSettingsMap[K];
         break;
       }
-      case 'welcome': {
-        const welcomePayload = payload as SiteSettingsMap['welcome'];
+      case 'popup': {
+        const popupPayload = payload as SiteSettingsMap['popup'];
+        const rawHref = (popupPayload.href || '').trim();
+        const sanitizedHref = rawHref
+          ? sanitizeSafeUrl(rawHref, {
+              allowRelative: true,
+              allowHttp: true,
+              allowHash: false,
+              fallback: '',
+            })
+          : '';
+        if (rawHref && !sanitizedHref) {
+          return {
+            success: false,
+            error:
+              'Format tautan tidak valid. Gunakan URL diawali https://, http://, atau path internal seperti /berita.',
+          };
+        }
         normalizedPayload = {
-          ...welcomePayload,
-          leftContainerImage: sanitizeOptionalAssetUrl(
-            welcomePayload.leftContainerImage
-          ),
-          leaderImage: sanitizeOptionalAssetUrl(welcomePayload.leaderImage),
-          sloganImage: sanitizeOptionalAssetUrl(welcomePayload.sloganImage),
+          enabled: Boolean(popupPayload.enabled),
+          imageUrl: sanitizeOptionalAssetUrl(popupPayload.imageUrl),
+          href: sanitizedHref,
         } as SiteSettingsMap[K];
         break;
       }
