@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ArrowLeft, Calendar, User, Eye, Image as ImageIcon } from 'lucide-react'
 import ShareButtons from '@/components/ShareButtons'
+import ArticleTtsButton from '@/components/tts/ArticleTtsButton'
 import { getCurrentUser } from '@/lib/auth'
 import { getNewsBySlug, getRelatedNews } from '@/lib/db'
 import { sanitizeRichTextHtml } from '@/lib/security/sanitize'
@@ -125,7 +126,14 @@ export default async function ArticlePage({
                   </span>
                 </div>
 
-                <ShareButtons title={article.title} />
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <ShareButtons title={article.title} />
+                  <ArticleTtsButton
+                    title={article.title}
+                    htmlContent={cleanContent}
+                    label="Dengarkan Berita"
+                  />
+                </div>
               </div>
 
               {/* Featured Image */}

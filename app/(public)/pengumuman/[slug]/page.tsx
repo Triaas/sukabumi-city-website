@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ArrowLeft, Calendar, User, Eye } from 'lucide-react'
 import ShareButtons from '@/components/ShareButtons'
+import ArticleTtsButton from '@/components/tts/ArticleTtsButton'
 import { getCurrentUser } from '@/lib/auth'
 import {
   sanitizeRichTextHtml,
@@ -132,8 +133,15 @@ export default async function AnnouncementDetailPage({
                   </span>
                 </div>
 
-                {/* Share Action Bar */}
-                <ShareButtons title={announcement.title} />
+                {/* Share & Audio Action Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <ShareButtons title={announcement.title} />
+                  <ArticleTtsButton
+                    title={announcement.title}
+                    htmlContent={cleanContent}
+                    label="Dengarkan Pengumuman"
+                  />
+                </div>
               </div>
 
               {/* Text Content Bersih */}

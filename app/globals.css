@@ -358,3 +358,17 @@ body.hide-navbar #main-navbar {
     opacity: 0;
   }
 }
+
+/* Text-to-Speech active element highlight */
+.tts-speaking-highlight {
+  outline: 2px solid #159447;
+  outline-offset: 3px;
+  border-radius: 6px;
+  transition: outline-color 150ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tts-speaking-highlight {
+    transition: none;
+  }
+}

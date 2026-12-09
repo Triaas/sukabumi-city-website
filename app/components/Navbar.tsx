@@ -25,12 +25,12 @@ export function Navbar({
   const isScrollingRef = useRef(false)
 
   const navItems = [
-    { id: 'beranda', label: 'Beranda', href: '/#beranda' },
-    { id: 'profil', label: 'Profil', href: '/#profil' },
-    { id: 'berita', label: 'Pengumuman & Berita', href: '/#berita' },
-    { id: 'opd', label: 'Situs OPD', href: '/#opd' },
-    { id: 'transparansi', label: 'Transparansi Dokumen', href: '/#transparansi' },
-    { id: 'kebijakan-privasi', label: 'Kebijakan Privasi', href: '/kebijakan-privasi' },
+    { id: 'beranda', label: 'Beranda', href: '/#beranda', ttsLabel: 'Menu Beranda' },
+    { id: 'profil', label: 'Profil', href: '/#profil', ttsLabel: 'Menu Profil' },
+    { id: 'berita', label: 'Pengumuman & Berita', href: '/#berita', ttsLabel: 'Menu Pengumuman dan Berita' },
+    { id: 'opd', label: 'Situs OPD', href: '/#opd', ttsLabel: 'Menu Situs OPD' },
+    { id: 'transparansi', label: 'Transparansi Dokumen', href: '/#transparansi', ttsLabel: 'Menu Transparansi Dokumen' },
+    { id: 'kebijakan-privasi', label: 'Kebijakan Privasi', href: '/kebijakan-privasi', ttsLabel: 'Menu Kebijakan Privasi' },
   ]
 
   useEffect(() => {
@@ -135,6 +135,7 @@ export function Navbar({
       <div className="w-full max-w-[1400px] bg-slate-900/75 backdrop-blur-md rounded-2xl border border-white/10 px-3.5 py-2 sm:px-6 sm:py-3 shadow-xl transition-all duration-300 flex items-center justify-between gap-3 sm:gap-8 md:gap-12">
         <Link
           href="/"
+          data-tts="Website Resmi Pemerintah Kota Sukabumi, kembali ke Beranda"
           onClick={(e) => {
             setIsMobileMenuOpen(false)
             if (pathname === '/') {
@@ -171,6 +172,7 @@ export function Navbar({
                 key={item.id}
                 ref={(el) => { itemRefs.current[item.id] = el }}
                 href={item.href}
+                data-tts={item.ttsLabel}
                 onClick={(e) => handleNavItemClick(e, item)}
                 className={`pb-1 transition-colors duration-200 ${isActive ? 'text-white font-bold' : 'text-slate-300 hover:text-white'
                   }`}
@@ -218,6 +220,7 @@ export function Navbar({
                 <li key={item.id}>
                   <a
                     href={item.href}
+                    data-tts={item.ttsLabel}
                     onClick={(e) => handleNavItemClick(e, item)}
                     className={`flex min-h-[44px] items-center rounded-xl px-4 py-2.5 text-sm font-semibold transition-colors ${
                       isActive
