@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState, useTransition } from 'react';
+import Link from 'next/link';
 import { Eye, EyeOff, Loader2 } from 'lucide-react';
 import { loginAction } from '@/lib/auth/actions';
 
@@ -21,12 +22,14 @@ interface LoginFormProps {
   nextPath: string;
   isDevelopment: boolean;
   devAccounts?: DevQuickAccount[];
+  resetSuccess?: boolean;
 }
 
 export default function LoginForm({
   nextPath,
   isDevelopment,
   devAccounts = [],
+  resetSuccess = false,
 }: LoginFormProps) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -95,6 +98,17 @@ export default function LoginForm({
 
   return (
     <div className="space-y-6">
+      {resetSuccess && !isRateLimited && !errorMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs sm:text-sm font-medium text-emerald-900"
+        >
+          Kata sandi berhasil diperbarui. Silakan masuk menggunakan kata sandi
+          baru Anda.
+        </div>
+      )}
+
       {(isRateLimited || errorMessage) && (
         <div
           role="alert"
@@ -183,7 +197,7 @@ export default function LoginForm({
           </div>
         </div>
 
-        <div className="pt-0.5">
+        <div className="pt-0.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
           <label
             htmlFor="login-remember"
             className="inline-flex items-center gap-2.5 min-h-[44px] pr-2 cursor-pointer select-none text-xs sm:text-sm font-medium text-[#172135]"
@@ -199,6 +213,13 @@ export default function LoginForm({
             />
             <span>Ingatkan saya</span>
           </label>
+
+          <Link
+            href="/lupa-sandi"
+            className="inline-flex items-center min-h-[44px] px-1 rounded-lg text-xs sm:text-sm font-semibold text-[#12803d] hover:text-[#0e6b32] hover:underline underline-offset-4 active:text-[#0b5628] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] focus-visible:ring-offset-2 motion-reduce:transition-none"
+          >
+            Lupa kata sandi?
+          </Link>
         </div>
 
         <button
@@ -221,7 +242,7 @@ export default function LoginForm({
         </button>
 
         <p className="pt-1 text-center text-xs text-[#566276] leading-relaxed">
-          Lupa kata sandi? Hubungi Super Admin untuk reset kata sandi.
+          Tidak menerima email reset? Hubungi Super Admin untuk bantuan akun.
         </p>
       </form>
 

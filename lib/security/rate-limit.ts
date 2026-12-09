@@ -53,7 +53,12 @@ export async function getClientIpFromHeaders(): Promise<string> {
 }
 
 export function buildAuthRateLimitKey(
-  scope: 'login' | 'password-change' | 'totp-setup',
+  scope:
+    | 'login'
+    | 'password-change'
+    | 'totp-setup'
+    | 'password-reset'
+    | 'password-reset-confirm',
   ip: string,
   identifier: string | number
 ): string {

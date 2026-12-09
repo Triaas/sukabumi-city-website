@@ -33,12 +33,14 @@ export const metadata: Metadata = {
 interface LoginPageProps {
   searchParams?: Promise<{
     next?: string;
+    reset?: string;
   }>;
 }
 
 export default async function LoginPage({ searchParams }: LoginPageProps) {
   const resolvedParams = searchParams ? await searchParams : {};
   const nextPath = resolvedParams.next?.trim() || '';
+  const isResetSuccess = resolvedParams.reset === 'success';
 
   const currentUser = await getCurrentUser();
   if (currentUser) {
@@ -80,6 +82,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
               nextPath={nextPath}
               isDevelopment={isDevelopment}
               devAccounts={isDevelopment ? DEV_TEST_ACCOUNTS : []}
+              resetSuccess={isResetSuccess}
             />
           </div>
         </div>

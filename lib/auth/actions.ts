@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import pool from '@/lib/db/pool';
+import { sendPasswordResetEmail } from '@/lib/email/mailer';
 import {
   deleteUploadedFileSafely,
   isUploadValidationError,
@@ -23,6 +24,13 @@ import {
   validatePasswordStrength,
   verifyPassword,
 } from './password';
+import {
+  buildPasswordResetUrl,
+  createPasswordResetToken,
+  hashPasswordResetToken,
+  PASSWORD_RESET_TOKEN_EXPIRY_MINUTES,
+  RAW_RESET_TOKEN_HEX_REGEX,
+} from './password-reset';
 import {
   createSession,
   destroyCurrentSession,
@@ -667,4 +675,282 @@ export async function disableTotpAction(input: {
       error: 'Gagal menonaktifkan Google Authenticator.',
     };
   }
+}
+
+const RESET_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const RESET_REQUEST_IP_MAX_ATTEMPTS = 15;
+
+export async function requestPasswordResetAction(
+  formData: FormData
+): Promise<AuthActionResult> {
+  const email = ((formData.get('email') as string) || '').trim().toLowerCase();
+
+  if (!email) {
+    return {
+      success: false,
+      error: 'Alamat email wajib diisi.',
+    };
+  }
+
+  if (!RESET_EMAIL_REGEX.test(email)) {
+    return {
+      success: false,
+      error: 'Format alamat email tidak valid.',
+    };
+  }
+
+  const clientIp = await getClientIpFromHeaders();
+  const perEmailKey = buildAuthRateLimitKey('password-reset', clientIp, email);
+  const perIpKey = buildAuthRateLimitKey('password-reset', clientIp, '*');
+
+  const emailLimit = getRateLimitStatus(perEmailKey);
+  if (emailLimit.limited) {
+    return {
+      success: false,
+      error: RATE_LIMIT_ERROR_MESSAGE,
+      retryAfterSeconds: emailLimit.retryAfterSeconds,
+    };
+  }
+
+  const ipLimit = getRateLimitStatus(perIpKey, RESET_REQUEST_IP_MAX_ATTEMPTS);
+  if (ipLimit.limited) {
+    return {
+      success: false,
+      error: RATE_LIMIT_ERROR_MESSAGE,
+      retryAfterSeconds: ipLimit.retryAfterSeconds,
+    };
+  }
+
+  recordFailedAttempt(perEmailKey);
+  recordFailedAttempt(perIpKey);
+
+  try {
+    const { rows } = await pool.query<{
+      id: number;
+      name: string;
+      email: string;
+      is_active: boolean;
+    }>(
+      `SELECT id, name, email, is_active
+       FROM public.users
+       WHERE LOWER(email) = LOWER($1)
+       LIMIT 1`,
+      [email]
+    );
+
+    const user = rows[0];
+    // Selalu kembalikan sukses generik bila email tidak terdaftar agar daftar akun tidak bocor.
+    if (!user || !user.is_active) {
+      return { success: true };
+    }
+
+    const { rawToken } = await createPasswordResetToken(Number(user.id));
+    const resetUrl = await buildPasswordResetUrl(rawToken);
+
+    try {
+      await sendPasswordResetEmail({
+        to: user.email,
+        recipientName: user.name,
+        resetUrl,
+        expiresInMinutes: PASSWORD_RESET_TOKEN_EXPIRY_MINUTES,
+      });
+    } catch (mailError) {
+      const tokenHash = hashPasswordResetToken(rawToken);
+      await pool.query(
+        `UPDATE public.password_reset_tokens
+         SET used_at = NOW()
+         WHERE token_hash = $1`,
+        [tokenHash]
+      );
+      console.error('Error sending password reset email:', mailError);
+      return {
+        success: false,
+        error:
+          'Layanan pengiriman email sedang mengalami gangguan. Silakan coba kembali beberapa saat lagi atau hubungi Super Admin.',
+      };
+    }
+
+    return { success: true };
+  } catch (error) {
+    console.error('Error in requestPasswordResetAction:', error);
+    return {
+      success: false,
+      error:
+        'Terjadi gangguan saat memproses permintaan reset kata sandi. Silakan coba kembali.',
+    };
+  }
+}
+
+export async function resetPasswordWithTokenAction(
+  formData: FormData
+): Promise<AuthActionResult> {
+  const rawToken = ((formData.get('token') as string) || '').trim();
+  const newPassword = (formData.get('new_password') as string) || '';
+  const confirmPassword = (formData.get('confirm_password') as string) || '';
+
+  const clientIp = await getClientIpFromHeaders();
+  const rateLimitKey = buildAuthRateLimitKey(
+    'password-reset-confirm',
+    clientIp,
+    'token'
+  );
+  const rateLimitStatus = getRateLimitStatus(rateLimitKey);
+  if (rateLimitStatus.limited) {
+    return {
+      success: false,
+      error: RATE_LIMIT_ERROR_MESSAGE,
+      retryAfterSeconds: rateLimitStatus.retryAfterSeconds,
+    };
+  }
+
+  if (!rawToken || !RAW_RESET_TOKEN_HEX_REGEX.test(rawToken)) {
+    recordFailedAttempt(rateLimitKey);
+    return {
+      success: false,
+      error:
+        'Tautan atur ulang kata sandi tidak valid. Silakan ajukan permintaan baru.',
+    };
+  }
+
+  if (!newPassword) {
+    return { success: false, error: 'Kata sandi baru wajib diisi.' };
+  }
+
+  if (!confirmPassword) {
+    return {
+      success: false,
+      error: 'Konfirmasi kata sandi baru wajib diisi.',
+    };
+  }
+
+  if (newPassword !== confirmPassword) {
+    return {
+      success: false,
+      error: 'Konfirmasi kata sandi baru tidak cocok.',
+    };
+  }
+
+  const strength = validatePasswordStrength(newPassword);
+  if (!strength.valid) {
+    return { success: false, error: strength.error };
+  }
+
+  const tokenHash = hashPasswordResetToken(rawToken);
+  const client = await pool.connect();
+
+  try {
+    await client.query('BEGIN');
+
+    const { rows } = await client.query<{
+      id: number;
+      user_id: number;
+      expires_at: Date | string;
+      used_at: Date | string | null;
+      is_active: boolean;
+    }>(
+      `SELECT
+         t.id,
+         t.user_id,
+         t.expires_at,
+         t.used_at,
+         u.is_active
+       FROM public.password_reset_tokens t
+       INNER JOIN public.users u ON u.id = t.user_id
+       WHERE t.token_hash = $1
+       FOR UPDATE OF t`,
+      [tokenHash]
+    );
+
+    const tokenRow = rows[0];
+    if (!tokenRow || !tokenRow.is_active) {
+      await client.query('ROLLBACK');
+      recordFailedAttempt(rateLimitKey);
+      return {
+        success: false,
+        error:
+          'Tautan atur ulang kata sandi tidak valid. Silakan ajukan permintaan baru.',
+      };
+    }
+
+    if (tokenRow.used_at) {
+      await client.query('ROLLBACK');
+      recordFailedAttempt(rateLimitKey);
+      return {
+        success: false,
+        error:
+          'Tautan atur ulang kata sandi ini sudah pernah digunakan. Silakan ajukan permintaan baru.',
+      };
+    }
+
+    const expiresAt =
+      tokenRow.expires_at instanceof Date
+        ? tokenRow.expires_at
+        : new Date(tokenRow.expires_at);
+    if (
+      Number.isNaN(expiresAt.getTime()) ||
+      expiresAt.getTime() <= Date.now()
+    ) {
+      await client.query('ROLLBACK');
+      recordFailedAttempt(rateLimitKey);
+      return {
+        success: false,
+        error:
+          'Tautan atur ulang kata sandi telah kedaluwarsa. Silakan ajukan permintaan baru.',
+      };
+    }
+
+    const userId = Number(tokenRow.user_id);
+    const reused = await isPasswordReused(userId, newPassword);
+    if (reused) {
+      await client.query('ROLLBACK');
+      return {
+        success: false,
+        error: REUSED_PASSWORD_ERROR,
+      };
+    }
+
+    const nextHash = await hashPassword(newPassword);
+
+    await client.query(
+      `UPDATE public.users
+       SET password_hash = $1,
+           password_changed_at = NOW(),
+           must_change_password = FALSE,
+           updated_at = NOW()
+       WHERE id = $2`,
+      [nextHash, userId]
+    );
+
+    await client.query(
+      `INSERT INTO public.password_histories (user_id, password_hash, created_at)
+       VALUES ($1, $2, NOW())`,
+      [userId, nextHash]
+    );
+
+    await client.query(
+      `UPDATE public.password_reset_tokens
+       SET used_at = NOW()
+       WHERE user_id = $1
+         AND used_at IS NULL`,
+      [userId]
+    );
+
+    await client.query(`DELETE FROM public.sessions WHERE user_id = $1`, [
+      userId,
+    ]);
+
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Error in resetPasswordWithTokenAction:', error);
+    return {
+      success: false,
+      error: 'Gagal mengatur ulang kata sandi. Silakan coba kembali.',
+    };
+  } finally {
+    client.release();
+  }
+
+  resetRateLimit(rateLimitKey);
+  redirect('/login?reset=success');
 }

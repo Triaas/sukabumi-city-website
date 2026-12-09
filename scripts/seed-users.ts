@@ -124,9 +124,20 @@ async function main(): Promise<void> {
     );
     const primaryMigrationSql = fs.readFileSync(primaryMigrationPath, 'utf-8');
 
+    const resetTokenMigrationPath = path.join(
+      process.cwd(),
+      'migrations',
+      '010_create_password_reset_tokens.sql'
+    );
+    const resetTokenMigrationSql = fs.readFileSync(
+      resetTokenMigrationPath,
+      'utf-8'
+    );
+
     await client.query('BEGIN');
     await client.query(migrationSql);
     await client.query(primaryMigrationSql);
+    await client.query(resetTokenMigrationSql);
 
     for (const account of INITIAL_ACCOUNTS) {
       const isPrimary = Boolean(account.isPrimary);
