@@ -41,7 +41,7 @@ export function AutoSaveStatusBadge({
       <div
         role="status"
         aria-live="polite"
-        className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#566276] shadow-2xs"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#566276]"
       >
         <Loader2
           size={14}
@@ -58,9 +58,13 @@ export function AutoSaveStatusBadge({
       <div
         role="status"
         aria-live="polite"
-        className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-800 shadow-2xs"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#566276]"
       >
-        <Check size={14} aria-hidden="true" className="shrink-0" />
+        <Check
+          size={14}
+          aria-hidden="true"
+          className="shrink-0 text-[#159447]"
+        />
         <span>
           {formattedTime
             ? `Tersimpan otomatis ${formattedTime} WIB`
@@ -75,7 +79,7 @@ export function AutoSaveStatusBadge({
       <div
         role="status"
         aria-live="polite"
-        className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-[#566276]"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#566276]"
       >
         <HardDrive size={13} aria-hidden="true" className="shrink-0" />
         <span>Menunggu simpan otomatis...</span>
@@ -89,7 +93,7 @@ export function AutoSaveStatusBadge({
         role="status"
         aria-live="polite"
         title="Koneksi internet terputus. Tulisan tersimpan sementara di browser dan akan disinkronkan saat koneksi kembali."
-        className="inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-semibold text-amber-900 shadow-2xs"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-800"
       >
         <WifiOff size={14} aria-hidden="true" className="shrink-0" />
         <span>
@@ -106,7 +110,7 @@ export function AutoSaveStatusBadge({
         role="status"
         aria-live="polite"
         title="Perubahan pada berita tayang atau yang sedang ditinjau dicadangkan di perangkat. Tekan tombol Simpan untuk memperbarui data di server."
-        className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700"
+        className="inline-flex items-center gap-1.5 text-xs font-medium text-[#566276]"
       >
         <HardDrive size={13} aria-hidden="true" className="shrink-0" />
         <span>
@@ -120,7 +124,7 @@ export function AutoSaveStatusBadge({
     return (
       <div
         role="alert"
-        className="inline-flex flex-wrap items-center gap-2 rounded-full border border-red-200 bg-red-50 px-3 py-1 text-xs font-semibold text-red-800 shadow-2xs"
+        className="inline-flex flex-wrap items-center gap-2 text-xs font-medium text-red-700"
       >
         <span className="inline-flex items-center gap-1.5">
           <AlertCircle size={14} aria-hidden="true" className="shrink-0" />
@@ -132,7 +136,7 @@ export function AutoSaveStatusBadge({
           <button
             type="button"
             onClick={onRetry}
-            className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-red-800 border border-red-200 hover:bg-red-100 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
+            className="inline-flex items-center gap-1 rounded px-1 py-0.5 text-xs font-semibold text-red-700 underline underline-offset-2 hover:text-red-900 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500"
           >
             <RotateCcw size={11} aria-hidden="true" />
             <span>Coba lagi</span>

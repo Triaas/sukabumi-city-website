@@ -1312,30 +1312,32 @@ export default function PengumumanClient({
                                         {/* AKSI */}
                                         <td className="py-4 px-4 text-center whitespace-nowrap">
                                             <div className="flex items-center justify-center gap-1.5">
-                                                {/* 1. Mata (Lihat Detail / Pratinjau): Aktif HANYA jika status BUKAN 'Diterbitkan' */}
+                                                {/* 1. Mata (Pratinjau) saat belum terbit, diganti Unpublish (Undo) saat 'Diterbitkan' */}
                                                 {item.status !== 'Diterbitkan' ? (
                                                     <a
                                                         href={`/pengumuman/${item.slug}?preview=true`}
                                                         target="_blank"
                                                         rel="noopener noreferrer"
                                                         title="Pratinjau Pengumuman"
+                                                        aria-label="Pratinjau Pengumuman"
                                                         className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-[#159447] hover:border-[#159447]/40 hover:bg-green-50/50 flex items-center justify-center transition-colors cursor-pointer"
                                                     >
-                                                        <Eye size={14} />
+                                                        <Eye size={14} aria-hidden="true" />
                                                     </a>
                                                 ) : (
-                                                    <div
-                                                        title="Judul pengumuman dapat diklik untuk melihat detail pengumuman"
-                                                        className="inline-flex cursor-not-allowed"
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setUnpublishingItem(
+                                                                item
+                                                            )
+                                                        }
+                                                        title="Turunkan Tayang ke Draf (Unpublish)"
+                                                        aria-label="Turunkan Tayang ke Draf"
+                                                        className="w-7 h-7 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 hover:border-amber-300 flex items-center justify-center transition-colors cursor-pointer"
                                                     >
-                                                        <button
-                                                            type="button"
-                                                            disabled
-                                                            className="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 text-slate-300 opacity-60 flex items-center justify-center cursor-not-allowed pointer-events-none"
-                                                        >
-                                                            <Eye size={14} />
-                                                        </button>
-                                                    </div>
+                                                        <Undo2 size={14} aria-hidden="true" />
+                                                    </button>
                                                 )}
 
                                                 {/* 2. Pena (Edit): SELALU AKTIF di semua status */}
@@ -1345,9 +1347,10 @@ export default function PengumumanClient({
                                                         openEditModal(item)
                                                     }
                                                     title="Edit Pengumuman"
+                                                    aria-label="Edit Pengumuman"
                                                     className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-700 hover:border-slate-300 hover:bg-slate-50 flex items-center justify-center transition-colors cursor-pointer"
                                                 >
-                                                    <Pencil size={14} />
+                                                    <Pencil size={14} aria-hidden="true" />
                                                 </button>
 
                                                 {/* 3. Tong Sampah (Hapus): SELALU AKTIF di semua status */}
@@ -1357,26 +1360,11 @@ export default function PengumumanClient({
                                                         setDeletingItem(item)
                                                     }
                                                     title="Hapus Pengumuman"
+                                                    aria-label="Hapus Pengumuman"
                                                     className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-red-600 hover:border-red-200 hover:bg-red-50 flex items-center justify-center transition-colors cursor-pointer"
                                                 >
-                                                    <Trash2 size={14} />
+                                                    <Trash2 size={14} aria-hidden="true" />
                                                 </button>
-
-                                                {/* 4. Unpublish (Turunkan Tayang): HANYA muncul jika status === 'Diterbitkan' */}
-                                                {item.status === 'Diterbitkan' && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setUnpublishingItem(
-                                                                item
-                                                            )
-                                                        }
-                                                        title="Turunkan Tayang ke Draf (Unpublish)"
-                                                        className="w-7 h-7 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 hover:border-amber-300 flex items-center justify-center transition-colors cursor-pointer"
-                                                    >
-                                                        <Undo2 size={14} />
-                                                    </button>
-                                                )}
                                             </div>
                                         </td>
                                     </tr>

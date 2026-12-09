@@ -410,49 +410,19 @@ export default async function AdminBeritaPage({ searchParams }: AdminBeritaPageP
                                             {/* AKSI */}
                                             <td className="py-4 px-4 text-center whitespace-nowrap">
                                                 <div className="flex items-center justify-center gap-1.5">
-                                                    {/* 1. Mata (Preview): Aktif HANYA jika status BUKAN 'PUBLISHED' */}
+                                                    {/* 1. Mata (Preview) saat belum terbit, diganti Unpublish (Undo) saat 'PUBLISHED' */}
                                                     {!isPublished ? (
                                                         <Link
                                                             href={`/berita/${row.slug}?preview=true`}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
                                                             title="Pratinjau Naskah"
+                                                            aria-label="Pratinjau Naskah"
                                                             className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-[#159447] hover:border-[#159447]/40 hover:bg-green-50/50 flex items-center justify-center transition-colors"
                                                         >
-                                                            <Eye size={14} />
+                                                            <Eye size={14} aria-hidden="true" />
                                                         </Link>
                                                     ) : (
-                                                        <div
-                                                            title="Judul berita dapat diklik untuk melihat berita tayang"
-                                                            className="inline-flex cursor-not-allowed"
-                                                        >
-                                                            <button
-                                                                type="button"
-                                                                disabled
-                                                                className="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 text-slate-300 opacity-60 flex items-center justify-center cursor-not-allowed pointer-events-none"
-                                                            >
-                                                                <Eye size={14} />
-                                                            </button>
-                                                        </div>
-                                                    )}
-
-                                                    {/* 2. Pena (Edit): SELALU AKTIF di semua status */}
-                                                    <Link
-                                                        href={`/admin/berita/tambah?ref=${row.uuid}`}
-                                                        title="Edit Berita"
-                                                        className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-700 hover:border-slate-300 hover:bg-slate-50 flex items-center justify-center transition-colors"
-                                                    >
-                                                        <Pencil size={14} />
-                                                    </Link>
-
-                                                    {/* 3. Tong Sampah (Hapus): SELALU AKTIF di semua status */}
-                                                    <DeleteNewsButton
-                                                        id={row.id}
-                                                        title={row.title}
-                                                    />
-
-                                                    {/* 4. Unpublish (Turunkan Tayang): HANYA muncul jika status === 'PUBLISHED' */}
-                                                    {isPublished && (
                                                         <UnsubmitNewsButton
                                                             id={row.id}
                                                             title={row.title}
@@ -460,6 +430,22 @@ export default async function AdminBeritaPage({ searchParams }: AdminBeritaPageP
                                                             authorRole={row.author_role}
                                                         />
                                                     )}
+
+                                                    {/* 2. Pena (Edit): SELALU AKTIF di semua status */}
+                                                    <Link
+                                                        href={`/admin/berita/tambah?ref=${row.uuid}`}
+                                                        title="Edit Berita"
+                                                        aria-label="Edit Berita"
+                                                        className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-700 hover:border-slate-300 hover:bg-slate-50 flex items-center justify-center transition-colors"
+                                                    >
+                                                        <Pencil size={14} aria-hidden="true" />
+                                                    </Link>
+
+                                                    {/* 3. Tong Sampah (Hapus): SELALU AKTIF di semua status */}
+                                                    <DeleteNewsButton
+                                                        id={row.id}
+                                                        title={row.title}
+                                                    />
                                                 </div>
                                             </td>
                                         </tr>

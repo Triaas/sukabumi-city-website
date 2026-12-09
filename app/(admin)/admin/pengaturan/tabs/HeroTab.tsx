@@ -326,9 +326,6 @@ export default function HeroTab({
                     <span className="inline-block rounded-md bg-white border border-slate-200 px-2 py-0.5 text-[11px] font-bold text-[#159447]">
                       Slide #{index + 1}
                     </span>
-                    <p className="mt-1 truncate text-xs text-[#566276] font-mono">
-                      {imgUrl}
-                    </p>
                   </div>
 
                   <div className="flex items-center gap-1.5 shrink-0">

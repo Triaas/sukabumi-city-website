@@ -3,7 +3,7 @@
 import { useState, useCallback, useRef, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import {
-  Sparkles,
+  GalleryHorizontal,
   Image as ImageIcon,
   PlaySquare,
   LayoutTemplate,
@@ -44,7 +44,7 @@ const TABS: TabDefinition[] = [
     id: 'hero',
     label: 'Hero Section',
     description: 'Teks sambutan utama & foto slider latar belakang',
-    icon: Sparkles,
+    icon: GalleryHorizontal,
     row: 'primary',
   },
   {

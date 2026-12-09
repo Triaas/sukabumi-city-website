@@ -1225,7 +1225,7 @@ export default function TransparansiClient({
                                         {/* AKSI */}
                                         <td className="py-4 px-4 text-center whitespace-nowrap">
                                             <div className="flex items-center justify-center gap-1.5">
-                                                {/* 1. Mata (Lihat Dokumen / Pratinjau): Aktif HANYA jika status BUKAN 'Diterbitkan' */}
+                                                {/* 1. Mata (Pratinjau) saat belum terbit, diganti Unpublish (Undo) saat 'Diterbitkan' */}
                                                 {item.status !== 'Diterbitkan' ? (
                                                     <button
                                                         type="button"
@@ -1242,21 +1242,22 @@ export default function TransparansiClient({
                                                         />
                                                     </button>
                                                 ) : (
-                                                    <div
-                                                        title="Judul dokumen dapat diklik untuk melihat transparansi di beranda"
-                                                        className="inline-flex cursor-not-allowed"
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            setUnpublishingItem(
+                                                                item
+                                                            )
+                                                        }
+                                                        title="Turunkan Tayang ke Draf (Unpublish)"
+                                                        aria-label="Turunkan Tayang ke Draf"
+                                                        className="w-7 h-7 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 hover:border-amber-300 flex items-center justify-center transition-colors cursor-pointer"
                                                     >
-                                                        <button
-                                                            type="button"
-                                                            disabled
-                                                            className="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 text-slate-300 opacity-60 flex items-center justify-center cursor-not-allowed pointer-events-none"
-                                                        >
-                                                            <Eye
-                                                                size={14}
-                                                                aria-hidden="true"
-                                                            />
-                                                        </button>
-                                                    </div>
+                                                        <Undo2
+                                                            size={14}
+                                                            aria-hidden="true"
+                                                        />
+                                                    </button>
                                                 )}
                                                 <button
                                                     type="button"
@@ -1286,25 +1287,6 @@ export default function TransparansiClient({
                                                         aria-hidden="true"
                                                     />
                                                 </button>
-                                                {item.status ===
-                                                    'Diterbitkan' && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            setUnpublishingItem(
-                                                                item
-                                                            )
-                                                        }
-                                                        title="Turunkan Tayang ke Draf (Unpublish)"
-                                                        aria-label="Turunkan Tayang ke Draf"
-                                                        className="w-7 h-7 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 hover:border-amber-300 flex items-center justify-center transition-colors cursor-pointer"
-                                                    >
-                                                        <Undo2
-                                                            size={14}
-                                                            aria-hidden="true"
-                                                        />
-                                                    </button>
-                                                )}
                                             </div>
                                         </td>
                                     </tr>

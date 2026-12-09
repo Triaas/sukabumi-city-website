@@ -1105,7 +1105,7 @@ export default function BannerClient({
                                         {/* AKSI */}
                                         <td className="py-4 px-4 text-center whitespace-nowrap">
                                             <div className="flex items-center justify-center gap-1.5">
-                                                {/* 1. Mata (Lihat Pratinjau): Aktif HANYA jika status BUKAN aktif */}
+                                                {/* 1. Mata (Pratinjau) saat nonaktif, diganti Undo (Nonaktifkan) saat aktif */}
                                                 {!item.isActive ? (
                                                     <button
                                                         type="button"
@@ -1116,46 +1116,9 @@ export default function BannerClient({
                                                         aria-label="Lihat Pratinjau Banner"
                                                         className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-700 hover:border-slate-300 hover:bg-slate-50 flex items-center justify-center transition-colors cursor-pointer"
                                                     >
-                                                        <Eye size={14} />
+                                                        <Eye size={14} aria-hidden="true" />
                                                     </button>
                                                 ) : (
-                                                    <div
-                                                        title="Judul banner dapat diklik untuk melihat tampilan di beranda"
-                                                        className="inline-flex cursor-not-allowed"
-                                                    >
-                                                        <button
-                                                            type="button"
-                                                            disabled
-                                                            className="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 text-slate-300 opacity-60 flex items-center justify-center cursor-not-allowed pointer-events-none"
-                                                        >
-                                                            <Eye size={14} />
-                                                        </button>
-                                                    </div>
-                                                )}
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        openEditModal(item)
-                                                    }
-                                                    title="Edit Banner"
-                                                    aria-label="Edit Banner"
-                                                    className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-700 hover:border-slate-300 hover:bg-slate-50 flex items-center justify-center transition-colors cursor-pointer"
-                                                >
-                                                    <Pencil size={14} />
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                        setDeletingItem(item)
-                                                    }
-                                                    title="Hapus Banner"
-                                                    aria-label="Hapus Banner"
-                                                    className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-red-600 hover:border-red-200 hover:bg-red-50 flex items-center justify-center transition-colors cursor-pointer"
-                                                >
-                                                    <Trash2 size={14} />
-                                                </button>
-                                                {/* 4. Unpublish (Turunkan Tayang): HANYA muncul jika status banner aktif */}
-                                                {item.isActive && (
                                                     <button
                                                         type="button"
                                                         disabled={
@@ -1173,13 +1136,36 @@ export default function BannerClient({
                                                         togglingId === item.id ? (
                                                             <Loader2
                                                                 size={13}
+                                                                aria-hidden="true"
                                                                 className="animate-spin"
                                                             />
                                                         ) : (
-                                                            <Undo2 size={14} />
+                                                            <Undo2 size={14} aria-hidden="true" />
                                                         )}
                                                     </button>
                                                 )}
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        openEditModal(item)
+                                                    }
+                                                    title="Edit Banner"
+                                                    aria-label="Edit Banner"
+                                                    className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-slate-700 hover:border-slate-300 hover:bg-slate-50 flex items-center justify-center transition-colors cursor-pointer"
+                                                >
+                                                    <Pencil size={14} aria-hidden="true" />
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setDeletingItem(item)
+                                                    }
+                                                    title="Hapus Banner"
+                                                    aria-label="Hapus Banner"
+                                                    className="w-7 h-7 rounded-lg border border-slate-200 bg-white text-slate-500 hover:text-red-600 hover:border-red-200 hover:bg-red-50 flex items-center justify-center transition-colors cursor-pointer"
+                                                >
+                                                    <Trash2 size={14} aria-hidden="true" />
+                                                </button>
                                             </div>
                                         </td>
                                     </tr>

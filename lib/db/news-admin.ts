@@ -61,7 +61,7 @@ export async function getAdminNewsList(options?: {
         b.created_at,
         b.updated_at,
         b.author_id,
-        b.author_name,
+        COALESCE(NULLIF(TRIM(u.name), ''), b.author_name) AS author_name,
         b.author_role,
         COALESCE(
           u.avatar_url,
@@ -183,7 +183,7 @@ export async function getNewsById(id: number): Promise<BeritaEditData | null> {
         b.caption,
         b.source_credit,
         b.author_id,
-        b.author_name,
+        COALESCE(NULLIF(TRIM(u.name), ''), b.author_name) AS author_name,
         b.author_role,
         b.status,
         b.published_at,
@@ -197,6 +197,7 @@ export async function getNewsById(id: number): Promise<BeritaEditData | null> {
         ) AS category_name
       FROM public.berita b
       LEFT JOIN public.categories c ON b.category_id = c.id
+      LEFT JOIN public.users u ON b.author_id = u.id
       WHERE b.id = $1
       LIMIT 1
     `;
@@ -285,7 +286,7 @@ export async function getNewsByUuid(
         b.caption,
         b.source_credit,
         b.author_id,
-        b.author_name,
+        COALESCE(NULLIF(TRIM(u.name), ''), b.author_name) AS author_name,
         b.author_role,
         COALESCE(
           u.avatar_url,

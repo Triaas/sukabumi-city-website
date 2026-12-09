@@ -140,7 +140,7 @@ export default function UsersClient({
   const [stepUpValidUntil, setStepUpValidUntil] = useState<string | null>(
     initialStepUpValidUntil
   );
-  const [nowTimestamp, setNowTimestamp] = useState<number>(() => Date.now());
+  const [nowTimestamp, setNowTimestamp] = useState<number | null>(null);
   const [stepUpPrompt, setStepUpPrompt] = useState<{
     label: string;
     run: (totpCode: string) => void;
@@ -158,20 +158,29 @@ export default function UsersClient({
 
   useEffect(() => {
     if (!stepUpValidUntil) return;
+    setNowTimestamp(Date.now());
     const timer = window.setInterval(() => {
       setNowTimestamp(Date.now());
-    }, 15000);
+    }, 1000);
     return () => window.clearInterval(timer);
   }, [stepUpValidUntil]);
 
-  const stepUpRemainingMinutes = useMemo(() => {
-    if (!currentUserTotpEnabled || !stepUpValidUntil) return 0;
+  const stepUpRemainingSeconds = useMemo(() => {
+    if (!currentUserTotpEnabled || !stepUpValidUntil || nowTimestamp === null) {
+      return 0;
+    }
     const diffMs = new Date(stepUpValidUntil).getTime() - nowTimestamp;
     if (Number.isNaN(diffMs) || diffMs <= 0) return 0;
-    return Math.ceil(diffMs / 60000);
+    return Math.ceil(diffMs / 1000);
   }, [currentUserTotpEnabled, stepUpValidUntil, nowTimestamp]);
 
-  const isStepUpActive = stepUpRemainingMinutes > 0;
+  const isStepUpActive = stepUpRemainingSeconds > 0;
+
+  const stepUpCountdownLabel = useMemo(() => {
+    const minutes = Math.floor(stepUpRemainingSeconds / 60);
+    const seconds = stepUpRemainingSeconds % 60;
+    return `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
+  }, [stepUpRemainingSeconds]);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState<RoleFilterValue>('ALL');
@@ -977,7 +986,31 @@ export default function UsersClient({
           </p>
         </div>
 
-        <div className="flex items-center sm:ml-auto self-start sm:self-center shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 sm:ml-auto self-start sm:self-center shrink-0">
+          {currentUserTotpEnabled && isStepUpActive && (
+            <div
+              role="status"
+              aria-live="off"
+              className="inline-flex items-center gap-2.5 min-h-[44px] rounded-xl border border-slate-200/90 bg-white px-3.5 py-2 text-xs font-semibold text-[#172135] shadow-xs"
+            >
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck
+                  size={16}
+                  aria-hidden="true"
+                  className="shrink-0 text-[#12803d]"
+                />
+                <span>Authenticator aktif</span>
+              </span>
+              <span
+                aria-hidden="true"
+                className="h-4 w-px bg-slate-200 shrink-0"
+              />
+              <span className="rounded-md bg-emerald-50 px-2 py-0.5 font-mono text-xs font-bold text-[#12803d] tabular-nums">
+                {stepUpCountdownLabel}
+              </span>
+            </div>
+          )}
+
           <button
             type="button"
             onClick={openAddModal}
@@ -989,7 +1022,7 @@ export default function UsersClient({
         </div>
       </div>
 
-      {!currentUserTotpEnabled ? (
+      {!currentUserTotpEnabled && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-950">
           <div className="flex items-start gap-2.5">
             <ShieldCheck
@@ -1008,61 +1041,44 @@ export default function UsersClient({
             Aktifkan di Profil
           </Link>
         </div>
-      ) : (
-        isStepUpActive && (
-          <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-4 py-3 text-xs font-medium text-emerald-950">
-            <ShieldCheck
-              size={16}
-              aria-hidden="true"
-              className="shrink-0 text-[#12803d]"
-            />
-            <span>
-              Verifikasi Google Authenticator aktif untuk sesi ini (tersisa sekitar {stepUpRemainingMinutes} menit).
-            </span>
-          </div>
-        )
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">
-        <div className="sm:col-span-2 lg:col-span-6 bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 flex items-start justify-between gap-4 shadow-xs">
-          <div className="space-y-1.5 min-w-0">
-            <p className="text-xs font-semibold text-[#566276]">Total Akun</p>
-            <p className="text-2xl font-bold text-[#172135] tracking-tight">
-              {summaryCounts.total}
-            </p>
-            <p className="text-xs text-[#566276] leading-relaxed">
-              {summaryCounts.superAdmin} Super Admin, {summaryCounts.adminBerita}{' '}
-              Admin Berita, {summaryCounts.reporter} Reporter
-            </p>
-          </div>
-          <div className="w-11 h-11 rounded-xl bg-emerald-50 text-[#12803d] flex items-center justify-center shrink-0">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-4 shadow-xs">
+          <div className="w-10 h-10 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
             <Users size={20} aria-hidden="true" />
           </div>
+          <div>
+            <p className="text-xs font-semibold text-slate-500">Total Akun</p>
+            <p className="text-xl font-bold text-[#172135]">
+              {summaryCounts.total}
+            </p>
+          </div>
         </div>
 
-        <div className="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 flex items-start justify-between gap-4 shadow-xs">
-          <div className="space-y-1">
-            <p className="text-xs font-semibold text-[#566276]">Akun Aktif</p>
-            <p className="text-2xl font-bold text-[#172135] tracking-tight">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-4 shadow-xs">
+          <div className="w-10 h-10 rounded-xl bg-green-50 text-[#159447] flex items-center justify-center shrink-0">
+            <UserCheck size={20} aria-hidden="true" />
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-slate-500">Akun Aktif</p>
+            <p className="text-xl font-bold text-[#172135]">
               {summaryCounts.active}
             </p>
-            <p className="text-xs text-[#566276]">Dapat mengakses portal</p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-[#12803d] flex items-center justify-center shrink-0">
-            <UserCheck size={19} aria-hidden="true" />
           </div>
         </div>
 
-        <div className="lg:col-span-3 bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 flex items-start justify-between gap-4 shadow-xs">
-          <div className="space-y-1">
-            <p className="text-xs font-semibold text-[#566276]">Akun Nonaktif</p>
-            <p className="text-2xl font-bold text-[#172135] tracking-tight">
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-4 shadow-xs">
+          <div className="w-10 h-10 rounded-xl bg-red-50 text-red-700 flex items-center justify-center shrink-0">
+            <UserX size={20} aria-hidden="true" />
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-slate-500">
+              Akun Nonaktif
+            </p>
+            <p className="text-xl font-bold text-[#172135]">
               {summaryCounts.inactive}
             </p>
-            <p className="text-xs text-[#566276]">Akses masuk dibekukan</p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-red-50 text-red-700 flex items-center justify-center shrink-0">
-            <UserX size={19} aria-hidden="true" />
           </div>
         </div>
       </div>

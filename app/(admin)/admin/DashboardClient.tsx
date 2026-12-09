@@ -91,26 +91,58 @@ export default function DashboardClient({
 
   // Pengaturan dimensi & skala Line Chart
   const svgWidth = 650
-  const svgHeight = 240
-  const padLeft = 55
-  const padRight = 20
-  const padTop = 32
-  const padBottom = 48
-  const chartWidth = svgWidth - padLeft - padRight // 575
-  const chartHeight = svgHeight - padTop - padBottom // 160
-  const maxVisitors = activeData.max
-  const yTicks = [
+  const svgHeight = 236
+  const maxVisitorsRaw = Math.max(
     activeData.max,
-    activeData.max * 0.75,
-    activeData.max * 0.5,
-    activeData.max * 0.25,
-    0,
-  ]
+    ...activeData.points.map((p) => p.visitors),
+    1
+  )
+
+  const buildNiceYScale = (rawMax: number) => {
+    if (rawMax <= 3000 && rawMax >= 1000) {
+      const top = Math.ceil(rawMax / 1000) * 1000
+      const step = 1000
+      const ticks: number[] = []
+      for (let v = top; v >= 0; v -= step) ticks.push(v)
+      return { yMax: top, yTicks: ticks }
+    }
+    const targetIntervals = 4
+    const roughStep = rawMax / targetIntervals
+    const magnitude = Math.pow(10, Math.floor(Math.log10(roughStep)))
+    const residual = roughStep / magnitude
+    let niceStep: number
+    if (residual <= 1) niceStep = 1 * magnitude
+    else if (residual <= 2) niceStep = 2 * magnitude
+    else if (residual <= 2.5) niceStep = 2.5 * magnitude
+    else if (residual <= 3) niceStep = 3 * magnitude
+    else if (residual <= 5) niceStep = 5 * magnitude
+    else niceStep = 10 * magnitude
+
+    const top = Math.ceil(rawMax / niceStep) * niceStep
+    const ticks: number[] = []
+    for (let v = top; v >= 0; v -= niceStep) {
+      ticks.push(Math.round(v))
+    }
+    if (ticks[ticks.length - 1] !== 0) ticks.push(0)
+    return { yMax: top, yTicks: ticks }
+  }
+
+  const { yMax: maxVisitors, yTicks } = buildNiceYScale(maxVisitorsRaw)
+  const padLeft = maxVisitors >= 100000 ? 58 : maxVisitors >= 10000 ? 50 : 44
+  const padRight = 24
+  const padTop = 20
+  const padBottom = 46
+  const chartWidth = svgWidth - padLeft - padRight
+  const chartHeight = svgHeight - padTop - padBottom
   const baselineY = padTop + chartHeight
+  const showPermanentDots = timeFilter === '7d'
+  const safeActiveIdx =
+    activeIdx !== null && activeIdx < activeData.points.length ? activeIdx : null
 
   // Kalkulasi titik koordinat X & Y untuk tiap tanggal berdasarkan activeData.points
   const points = activeData.points.map((item, index) => {
-    const x = padLeft + (index / (activeData.points.length - 1)) * chartWidth
+    const denom = Math.max(activeData.points.length - 1, 1)
+    const x = padLeft + (index / denom) * chartWidth
     const y = padTop + chartHeight - (item.visitors / maxVisitors) * chartHeight
     return { ...item, x, y }
   })
@@ -154,111 +186,110 @@ export default function DashboardClient({
             )
           })
           .map((stat) => {
-          const Icon = stat.icon
-          const displayValue =
-            statValueMap[stat.id] ?? stat.value
-          return (
-            <div
-              key={stat.id}
-              id={`card-${stat.id}`}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-shadow hover:shadow-md"
-            >
-              <div className="flex items-start justify-between">
-                <div>
-                  <p className="text-sm font-medium text-[#566276]">{stat.label}</p>
-                  <p className="mt-2 text-3xl font-bold tracking-tight text-[#172135]">{displayValue}</p>
-                </div>
-                <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${stat.iconClass}`}>
-                  <Icon size={22} />
+            const Icon = stat.icon
+            const displayValue =
+              statValueMap[stat.id] ?? stat.value
+            return (
+              <div
+                key={stat.id}
+                id={`card-${stat.id}`}
+                className="bg-white rounded-2xl border border-slate-200/80 p-4 flex items-center gap-4 shadow-xs"
+              >
+                <span className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${stat.iconClass}`}>
+                  <Icon size={20} aria-hidden="true" />
                 </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-semibold text-slate-500">{stat.label}</p>
+                  <p className="text-xl font-bold tracking-tight text-[#172135] tabular-nums">{displayValue}</p>
+                </div>
               </div>
-            </div>
-          )
-        })}
+            )
+          })}
       </div>
 
       {/* Grafik & Berita Terpopuler */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Grafik Kunjungan (Line Chart) */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-8 flex flex-col justify-between">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-2 border-b border-slate-100">
+        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-sm lg:col-span-8 flex flex-col justify-between">
+          {/* Baris 1: Header Judul + Filter Rentang Waktu */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-slate-100">
             <div>
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#159447]" />
-                <h2 className="text-base font-bold text-[#172135]">
-                  Statistik Kunjungan ({filterLabels[timeFilter].titleRange})
-                </h2>
-              </div>
-              <p className="text-xs text-[#566276] mt-0.5 ml-4.5">
-                Grafik garis tren harian pengunjung portal
+              <h2 className="text-base font-bold text-[#172135] tracking-tight">
+                Statistik Kunjungan
+              </h2>
+              <p className="text-xs text-[#566276] mt-0.5">
+                Tren harian pengunjung portal
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3">
-              {/* Segmented Control Filter Rentang Waktu */}
-              <div className="bg-slate-100 p-1 rounded-lg flex items-center gap-1">
-                {(
-                  [
-                    { value: '7d', label: '7 Hari' },
-                    { value: '30d', label: '30 Hari' },
-                    { value: '1y', label: '1 Tahun' },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setTimeFilter(opt.value)}
-                    className={`px-2.5 py-1 text-xs rounded-md transition-all cursor-pointer ${timeFilter === opt.value
-                        ? 'bg-white text-[#159447] shadow-sm font-semibold'
-                        : 'text-slate-500 hover:text-slate-700'
-                      }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
+            {/* Segmented Control Filter Rentang Waktu */}
+            <div
+              role="group"
+              aria-label="Filter rentang waktu statistik kunjungan"
+              className="bg-slate-100 p-1 rounded-lg inline-flex items-center gap-1 self-start sm:self-auto"
+            >
+              {(
+                [
+                  { value: '7d', label: '7 Hari' },
+                  { value: '30d', label: '30 Hari' },
+                  { value: '1y', label: '1 Tahun' },
+                ] as const
+              ).map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  aria-pressed={timeFilter === opt.value}
+                  onClick={() => setTimeFilter(opt.value)}
+                  className={`px-3 py-1.5 text-xs rounded-md transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] ${timeFilter === opt.value
+                    ? 'bg-white text-[#159447] shadow-sm font-semibold'
+                    : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-              {/* Blok Teks Total Reaktif */}
-              <div className="text-right">
-                <p className="text-[11px] font-medium text-slate-400">
-                  {filterLabels[timeFilter].totalRange}
-                </p>
-                <p className="text-sm font-bold text-[#159447]">{activeData.total}</p>
-              </div>
-              <div className="h-6 w-px bg-slate-200 hidden sm:block" />
-              <div className="text-right hidden sm:block">
-                <p className="text-[11px] font-medium text-slate-400">Rata-rata Harian</p>
-                <p className="text-sm font-bold text-[#172135]">{activeData.avg}</p>
-              </div>
+          {/* Baris 2: KPI Strip sejajar kiri atas grafik */}
+          <div className="flex flex-wrap items-center gap-6 pt-4 pb-2">
+            <div>
+              <p className="text-[11px] font-medium text-slate-500">
+                {filterLabels[timeFilter].totalRange}
+              </p>
+              <p className="text-xl font-bold text-[#159447] tabular-nums tracking-tight mt-0.5">
+                {activeData.total}
+              </p>
+            </div>
+            <div className="h-8 w-px bg-slate-200" aria-hidden="true" />
+            <div>
+              <p className="text-[11px] font-medium text-slate-500">
+                Rata-rata Harian
+              </p>
+              <p className="text-xl font-bold text-[#172135] tabular-nums tracking-tight mt-0.5">
+                {activeData.avg}
+              </p>
             </div>
           </div>
 
           {/* Area Line Chart SVG */}
-          <div className="mt-4 w-full">
+          <div className="mt-2 w-full">
             <svg
               viewBox={`0 0 ${svgWidth} ${svgHeight}`}
               className="w-full h-auto overflow-visible select-none"
-              style={{ maxHeight: '270px' }}
+              style={{ maxHeight: '260px' }}
+              role="img"
+              aria-label={`Grafik statistik kunjungan ${filterLabels[timeFilter].titleRange}`}
             >
               <defs>
                 <linearGradient id="lineChartGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#159447" stopOpacity="0.25" />
-                  <stop offset="70%" stopColor="#159447" stopOpacity="0.05" />
+                  <stop offset="0%" stopColor="#159447" stopOpacity="0.22" />
+                  <stop offset="70%" stopColor="#159447" stopOpacity="0.04" />
                   <stop offset="100%" stopColor="#159447" stopOpacity="0.0" />
                 </linearGradient>
               </defs>
 
-              {/* Sumbu Y: Label Unit di Puncak Sumbu Y */}
-              <text
-                x={padLeft - 5}
-                y={padTop - 12}
-                textAnchor="end"
-                className="text-[10px] font-bold fill-slate-400 tracking-wider uppercase"
-              >
-                Pengunjung
-              </text>
-
-              {/* Sumbu Y: Garis Grid Horizontal & Angka Jumlah Pengunjung */}
+              {/* Sumbu Y: Garis Grid Horizontal Putus-putus & Angka Kelipatan Bulat */}
               {yTicks.map((tick) => {
                 const y = padTop + chartHeight - (tick / maxVisitors) * chartHeight
                 return (
@@ -268,15 +299,15 @@ export default function DashboardClient({
                       y1={y}
                       x2={padLeft + chartWidth}
                       y2={y}
-                      stroke={tick === 0 ? '#cbd5e1' : '#f1f5f9'}
+                      stroke={tick === 0 ? '#cbd5e1' : '#e2e8f0'}
                       strokeDasharray={tick === 0 ? 'none' : '4 4'}
-                      strokeWidth={tick === 0 ? '1.5' : '1'}
+                      strokeWidth={tick === 0 ? '1.25' : '1'}
                     />
                     <text
-                      x={padLeft - 10}
+                      x={0}
                       y={y + 3.5}
-                      textAnchor="end"
-                      className="text-[11px] font-medium fill-slate-400"
+                      textAnchor="start"
+                      className="text-[11px] font-medium fill-slate-500 tabular-nums"
                     >
                       {tick.toLocaleString('id-ID')}
                     </text>
@@ -292,7 +323,7 @@ export default function DashboardClient({
                 d={linePath}
                 fill="none"
                 stroke="#159447"
-                strokeWidth="3"
+                strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
               />
@@ -314,7 +345,7 @@ export default function DashboardClient({
                     x={pt.x}
                     y={baselineY + 31}
                     textAnchor="middle"
-                    className="text-[10px] font-medium fill-slate-400"
+                    className="text-[10px] font-medium fill-slate-500"
                   >
                     {pt.day}
                   </text>
@@ -323,8 +354,8 @@ export default function DashboardClient({
 
               {/* Titik Data & Hover Trigger */}
               {points.map((pt, i) => {
-                const isActive = activeIdx === i
-                const stepWidth = chartWidth / (points.length - 1)
+                const isActive = safeActiveIdx === i
+                const stepWidth = chartWidth / Math.max(points.length - 1, 1)
 
                 return (
                   <g key={`point-${pt.date}`}>
@@ -335,8 +366,12 @@ export default function DashboardClient({
                       width={stepWidth}
                       height={chartHeight + 20}
                       fill="transparent"
-                      className="cursor-pointer"
+                      className="cursor-pointer focus:outline-none"
+                      tabIndex={0}
+                      role="button"
+                      aria-label={`${pt.day}, ${pt.date}: ${pt.visitors.toLocaleString('id-ID')} Pengunjung`}
                       onMouseEnter={() => setActiveIdx(i)}
+                      onFocus={() => setActiveIdx(i)}
                     />
 
                     {/* Garis Indikator Vertikal saat Aktif */}
@@ -347,9 +382,9 @@ export default function DashboardClient({
                         x2={pt.x}
                         y2={baselineY}
                         stroke="#159447"
-                        strokeWidth="1.5"
+                        strokeWidth="1.25"
                         strokeDasharray="3 3"
-                        opacity="0.5"
+                        opacity="0.55"
                       />
                     )}
 
@@ -358,37 +393,48 @@ export default function DashboardClient({
                       <circle
                         cx={pt.x}
                         cy={pt.y}
-                        r="9"
+                        r="8"
                         fill="#159447"
-                        fillOpacity="0.2"
+                        fillOpacity="0.18"
+                        className="pointer-events-none"
                       />
                     )}
 
-                    {/* Titik Lingkaran Data */}
-                    <circle
-                      cx={pt.x}
-                      cy={pt.y}
-                      r={isActive ? '5.5' : '4'}
-                      fill={isActive ? '#159447' : '#ffffff'}
-                      stroke="#159447"
-                      strokeWidth={isActive ? '2.5' : '2'}
-                      className="transition-all duration-150 pointer-events-none"
-                    />
+                    {/* Titik Lingkaran Data: permanen pada 7 Hari, hanya saat hover/aktif pada 30 Hari & 1 Tahun */}
+                    {(showPermanentDots || isActive) && (
+                      <circle
+                        cx={pt.x}
+                        cy={pt.y}
+                        r={isActive ? '4.75' : '3.25'}
+                        fill={isActive ? '#159447' : '#ffffff'}
+                        stroke="#159447"
+                        strokeWidth={isActive ? '2.25' : '1.75'}
+                        className="transition-all duration-150 pointer-events-none"
+                      />
+                    )}
                   </g>
                 )
               })}
 
-              {/* Tooltip Melayang saat Hover */}
-              {activeIdx !== null && points[activeIdx] && (() => {
-                const pt = points[activeIdx]
-                const tooltipW = 120
-                const tooltipH = 46
-                // Memastikan tooltip tidak terpotong di tepi kiri/kanan
-                const clampedX = Math.min(
-                  Math.max(pt.x, padLeft + tooltipW / 2),
-                  padLeft + chartWidth - tooltipW / 2
+              {/* Tooltip Melayang saat Hover (otomatis clamp kiri/kanan & flip atas/bawah) */}
+              {safeActiveIdx !== null && points[safeActiveIdx] && (() => {
+                const pt = points[safeActiveIdx]
+                const dateLabel = `${pt.day}, ${pt.date}`
+                const valueLabel = `${pt.visitors.toLocaleString('id-ID')} Pengunjung`
+                const tooltipW = Math.max(
+                  128,
+                  Math.max(dateLabel.length * 6.2, valueLabel.length * 7.2) + 24
                 )
-                const tooltipY = Math.max(10, pt.y - tooltipH - 12)
+                const tooltipH = 46
+                const minCenterX = padLeft + tooltipW / 2
+                const maxCenterX = padLeft + chartWidth - tooltipW / 2
+                const clampedX = Math.min(Math.max(pt.x, minCenterX), maxCenterX)
+                const arrowOffset = Math.max(
+                  -tooltipW / 2 + 12,
+                  Math.min(tooltipW / 2 - 12, pt.x - clampedX)
+                )
+                const showBelow = pt.y - tooltipH - 14 < 0
+                const tooltipY = showBelow ? pt.y + 14 : pt.y - tooltipH - 12
 
                 return (
                   <g
@@ -405,21 +451,28 @@ export default function DashboardClient({
                       fill="#172135"
                       className="drop-shadow-md"
                     />
-                    {/* Panah Segitiga Tooltip */}
-                    <polygon
-                      points={`-5,${tooltipH} 5,${tooltipH} 0,${tooltipH + 5}`}
-                      fill="#172135"
-                    />
+                    {/* Panah Segitiga Tooltip menunjuk tepat ke titik data */}
+                    {showBelow ? (
+                      <polygon
+                        points={`${arrowOffset - 5},0 ${arrowOffset + 5},0 ${arrowOffset},-5`}
+                        fill="#172135"
+                      />
+                    ) : (
+                      <polygon
+                        points={`${arrowOffset - 5},${tooltipH} ${arrowOffset + 5},${tooltipH} ${arrowOffset},${tooltipH + 5}`}
+                        fill="#172135"
+                      />
+                    )}
                     {/* Teks Tanggal & Hari */}
                     <text
                       x="0"
                       y="18"
                       textAnchor="middle"
-                      fill="#94a3b8"
+                      fill="#cbd5e1"
                       fontSize="10"
                       fontWeight="500"
                     >
-                      {pt.day}, {pt.date}
+                      {dateLabel}
                     </text>
                     {/* Teks Jumlah Pengunjung */}
                     <text
@@ -430,7 +483,7 @@ export default function DashboardClient({
                       fontSize="12"
                       fontWeight="700"
                     >
-                      {pt.visitors.toLocaleString('id-ID')} Pengunjung
+                      {valueLabel}
                     </text>
                   </g>
                 )
@@ -440,20 +493,41 @@ export default function DashboardClient({
         </div>
 
         {/* Berita Terpopuler */}
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm lg:col-span-4">
-          <h2 className="text-base font-bold text-[#172135]">Berita Terpopuler Bulan Ini</h2>
-          <ol className="mt-4 divide-y divide-slate-100">
-            {popularNews.map((news, idx) => (
-              <li key={news.title} className="flex items-center gap-3 py-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#f0fdf4] text-xs font-bold text-[#159447]">
-                  {idx + 1}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold text-[#172135]">{news.title}</p>
-                  <p className="text-xs text-slate-400">{news.views}</p>
-                </div>
-              </li>
-            ))}
+        <div className="rounded-2xl border border-slate-200 bg-white px-6 py-5 shadow-sm lg:col-span-4 flex flex-col">
+          <div className="pb-4 border-b border-slate-100">
+            <h2 className="text-base font-bold text-[#172135] tracking-tight">
+              Berita Terpopuler Bulan Ini
+            </h2>
+            <p className="text-xs text-[#566276] mt-0.5">
+              5 artikel dengan tayangan tertinggi
+            </p>
+          </div>
+          <ol className="mt-1 flex-1 flex flex-col divide-y divide-slate-100">
+            {popularNews.map((news, idx) => {
+              const rankBadgeClass =
+                idx === 0
+                  ? 'bg-[#159447] text-white'
+                  : idx <= 2
+                    ? 'bg-[#f0fdf4] text-[#159447]'
+                    : 'bg-slate-100 text-slate-500'
+
+              return (
+                <li
+                  key={news.title}
+                  className="flex-1 flex items-center gap-3 py-2.5 last:pb-0"
+                >
+                  <span
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${rankBadgeClass}`}
+                  >
+                    {idx + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-[#172135]">{news.title}</p>
+                    <p className="text-xs text-slate-400 tabular-nums">{news.views}</p>
+                  </div>
+                </li>
+              )
+            })}
           </ol>
         </div>
       </div>
