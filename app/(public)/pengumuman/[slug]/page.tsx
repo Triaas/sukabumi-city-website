@@ -183,6 +183,11 @@ export default async function AnnouncementDetailPage({
                   <Link
                     href={`/pengumuman/${item.slug}`}
                     key={item.slug}
+                    data-tts={
+                      item.date
+                        ? `${item.title} || Pengumuman ini dirilis pada tanggal ${item.date}`
+                        : item.title
+                    }
                     className="group p-1.5 rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col cursor-pointer"
                   >
                     <div className="flex flex-col flex-1 rounded-2xl bg-white border border-slate-200/90 overflow-hidden shadow-sm transition-all duration-300 group-hover:border-[#159447]/40">

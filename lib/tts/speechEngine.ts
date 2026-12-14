@@ -12,7 +12,18 @@ export type SpeakOptions = {
   onError?: () => void
 }
 
+const PAUSE_SEPARATOR = '||'
+const SEGMENT_PAUSE_MS = 200
+
 let activeGeneration = 0
+let activePauseTimer: ReturnType<typeof setTimeout> | null = null
+
+function clearPauseTimer(): void {
+  if (activePauseTimer) {
+    clearTimeout(activePauseTimer)
+    activePauseTimer = null
+  }
+}
 
 export function isSpeechSupported(): boolean {
   return (
@@ -72,8 +83,17 @@ export function subscribeVoicesChanged(
 }
 
 export function normalizeTtsText(raw: string): string {
+  if (raw.includes(PAUSE_SEPARATOR)) {
+    return raw
+      .split(PAUSE_SEPARATOR)
+      .map((part) => normalizeTtsText(part))
+      .filter(Boolean)
+      .join(` ${PAUSE_SEPARATOR} `)
+  }
+
   return raw
     .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\bKOMDIGI\b/g, 'Komdigi')
     .replace(/[•·|]+/g, ', ')
     .replace(/([.!?,:;]){2,}/g, '$1')
     .replace(/\s+/g, ' ')
@@ -163,6 +183,7 @@ export function splitTextToChunks(text: string, maxLen = 180): string[] {
 
 export function stopSpeaking(): void {
   activeGeneration += 1
+  clearPauseTimer()
   if (!isSpeechSupported()) return
   window.speechSynthesis.cancel()
 }
@@ -183,19 +204,47 @@ export function resumeSpeaking(): void {
   }
 }
 
+type SpeechChunk = {
+  text: string
+  pauseAfterMs: number
+}
+
+function buildSpeechQueue(rawText: string): SpeechChunk[] {
+  const segments = rawText
+    .split(PAUSE_SEPARATOR)
+    .map((segment) => segment.trim())
+    .filter(Boolean)
+
+  const queue: SpeechChunk[] = []
+  segments.forEach((segment, segmentIndex) => {
+    const parts = splitTextToChunks(segment)
+    parts.forEach((part, partIndex) => {
+      const isLastPartOfSegment = partIndex === parts.length - 1
+      const hasNextSegment = segmentIndex < segments.length - 1
+      queue.push({
+        text: part,
+        pauseAfterMs: isLastPartOfSegment && hasNextSegment ? SEGMENT_PAUSE_MS : 0,
+      })
+    })
+  })
+
+  return queue
+}
+
 export function speakText(rawText: string, options: SpeakOptions = {}): void {
   if (!isSpeechSupported()) {
     options.onError?.()
     return
   }
 
-  const chunks = splitTextToChunks(rawText)
+  const chunks = buildSpeechQueue(rawText)
   if (chunks.length === 0) {
     options.onEnd?.()
     return
   }
 
   const synth = window.speechSynthesis
+  clearPauseTimer()
   synth.cancel()
 
   const generation = ++activeGeneration
@@ -211,7 +260,8 @@ export function speakText(rawText: string, options: SpeakOptions = {}): void {
       return
     }
 
-    const utterance = new window.SpeechSynthesisUtterance(chunks[index])
+    const current = chunks[index]
+    const utterance = new window.SpeechSynthesisUtterance(current.text)
     utterance.lang = 'id-ID'
     utterance.rate = rate
     utterance.pitch = 1
@@ -229,7 +279,14 @@ export function speakText(rawText: string, options: SpeakOptions = {}): void {
 
     utterance.onend = () => {
       if (generation !== activeGeneration) return
-      speakChunkAt(index + 1)
+      if (current.pauseAfterMs > 0) {
+        activePauseTimer = setTimeout(() => {
+          activePauseTimer = null
+          speakChunkAt(index + 1)
+        }, current.pauseAfterMs)
+      } else {
+        speakChunkAt(index + 1)
+      }
     }
 
     utterance.onerror = (event) => {

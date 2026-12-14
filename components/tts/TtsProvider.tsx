@@ -23,6 +23,7 @@ import {
 } from '@/lib/tts/speechEngine'
 
 const PREFS_STORAGE_KEY = 'sukabumi_tts_prefs'
+const ENABLED_STORAGE_KEY = 'sukabumi_tts_enabled'
 const HOVER_DEBOUNCE_MS = 300
 const MAX_HOVER_TEXT_LENGTH = 220
 const HIGHLIGHT_CLASS = 'tts-speaking-highlight'
@@ -55,7 +56,7 @@ function findReadableElement(target: EventTarget | null): HTMLElement | null {
   if (!(target instanceof Element)) return null
   if (target.closest('[data-tts-ignore]')) return null
 
-  const candidate = target.closest(READABLE_SELECTOR)
+  const candidate = target.closest('[data-tts]') ?? target.closest(READABLE_SELECTOR)
   if (!(candidate instanceof HTMLElement)) return null
   if (candidate.closest('[data-tts-ignore]')) return null
 
@@ -218,6 +219,11 @@ export function TtsProvider({ children }: { children: React.ReactNode }) {
 
     setIsEnabled((prev) => {
       const next = !prev
+      try {
+        window.sessionStorage.setItem(ENABLED_STORAGE_KEY, String(next))
+      } catch {
+        // Ignore storage failures in private browsing modes.
+      }
       if (next) {
         speak('Mode suara aktif', { element: null, source: null })
       } else {
@@ -242,6 +248,9 @@ export function TtsProvider({ children }: { children: React.ReactNode }) {
         if (typeof parsed.hoverEnabled === 'boolean') {
           setHoverEnabledState(parsed.hoverEnabled)
         }
+      }
+      if (window.sessionStorage.getItem(ENABLED_STORAGE_KEY) === 'true') {
+        setIsEnabled(true)
       }
     } catch {
       // Ignore malformed stored preferences.
@@ -301,6 +310,21 @@ export function TtsProvider({ children }: { children: React.ReactNode }) {
       const nextTarget = e.relatedTarget
       if (nextTarget instanceof Node && hoveredElRef.current.contains(nextTarget)) {
         return
+      }
+      if (
+        nextTarget === null &&
+        e.target instanceof HTMLIFrameElement &&
+        hoveredElRef.current.contains(e.target)
+      ) {
+        const rect = e.target.getBoundingClientRect()
+        const isInsideIframe =
+          e.clientX >= rect.left &&
+          e.clientX <= rect.right &&
+          e.clientY >= rect.top &&
+          e.clientY <= rect.bottom
+        if (isInsideIframe) {
+          return
+        }
       }
       hoveredElRef.current = null
       clearHoverTimer()

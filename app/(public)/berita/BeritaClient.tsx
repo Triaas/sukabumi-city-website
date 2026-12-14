@@ -178,6 +178,11 @@ export default function BeritaClient({
                 <Link
                   href={`/berita/${item.slug}`}
                   key={index}
+                  data-tts={
+                    item.date
+                      ? `${item.title} || Berita ini dirilis pada tanggal ${item.date}`
+                      : item.title
+                  }
                   className="group p-1.5 rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col"
                 >
                   {/* Inner Main Card */}

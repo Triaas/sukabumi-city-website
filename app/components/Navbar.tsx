@@ -135,7 +135,12 @@ export function Navbar({
       <div className="w-full max-w-[1400px] bg-slate-900/75 backdrop-blur-md rounded-2xl border border-white/10 px-3.5 py-2 sm:px-6 sm:py-3 shadow-xl transition-all duration-300 flex items-center justify-between gap-3 sm:gap-8 md:gap-12">
         <Link
           href="/"
-          data-tts="Website Resmi Pemerintah Kota Sukabumi, kembali ke Beranda"
+          data-tts={[
+            [settings.topLabel, settings.orgName].filter(Boolean).join(' '),
+            settings.mottoText,
+          ]
+            .filter(Boolean)
+            .join('. ')}
           onClick={(e) => {
             setIsMobileMenuOpen(false)
             if (pathname === '/') {
@@ -168,7 +173,7 @@ export function Navbar({
           {navItems.map((item) => {
             const isActive = activeSection === item.id
             return (
-              <a
+              <Link
                 key={item.id}
                 ref={(el) => { itemRefs.current[item.id] = el }}
                 href={item.href}
@@ -178,7 +183,7 @@ export function Navbar({
                   }`}
               >
                 {item.label}
-              </a>
+              </Link>
             )
           })}
 
@@ -218,7 +223,7 @@ export function Navbar({
               const isActive = activeSection === item.id
               return (
                 <li key={item.id}>
-                  <a
+                  <Link
                     href={item.href}
                     data-tts={item.ttsLabel}
                     onClick={(e) => handleNavItemClick(e, item)}
@@ -229,7 +234,7 @@ export function Navbar({
                     }`}
                   >
                     {item.label}
-                  </a>
+                  </Link>
                 </li>
               )
             })}

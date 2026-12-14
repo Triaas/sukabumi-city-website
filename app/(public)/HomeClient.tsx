@@ -13,7 +13,7 @@ import {
   X,
   Image as ImageIcon,
 } from 'lucide-react'
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, isValidElement } from 'react'
 import { getAnnouncements, AnnouncementItem } from '@/lib/announcements'
 import { fetchNews } from '@/lib/news'
 import { normalizeYoutubeEmbedUrl } from '@/lib/site-settings/defaults'
@@ -38,6 +38,19 @@ interface EventBanner {
   href: string
 }
 
+function extractTextFromReactNode(node: React.ReactNode): string {
+  if (typeof node === 'string' || typeof node === 'number') {
+    return String(node)
+  }
+  if (Array.isArray(node)) {
+    return node.map(extractTextFromReactNode).join('')
+  }
+  if (isValidElement<{ children?: React.ReactNode }>(node)) {
+    return extractTextFromReactNode(node.props.children)
+  }
+  return ''
+}
+
 function SectionHeading({
   children,
   subtitle,
@@ -45,8 +58,11 @@ function SectionHeading({
   children: React.ReactNode
   subtitle?: string
 }) {
+  const headingText = extractTextFromReactNode(children).trim()
+  const ttsText = [headingText, subtitle?.trim()].filter(Boolean).join(' || ')
+
   return (
-    <div className="mb-4 md:mb-6">
+    <div className="mb-4 md:mb-6" data-tts={ttsText}>
       <h2 className="flex items-center gap-2.5 md:gap-3 text-xl sm:text-2xl md:text-4xl font-bold tracking-tight text-[#172135]">
         <span className="h-6 sm:h-7 md:h-10 w-1 md:w-1.5 rounded-full bg-[#159447] shrink-0" />
         {children}
@@ -101,7 +117,15 @@ function Hero({ settings }: { settings: HeroSettings }) {
       ))}
       <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/40 to-slate-950/30 z-10" />
       <div className="relative z-20 w-full max-w-[1400px] mx-auto px-4 md:px-8 lg:px-12">
-        <div className="max-w-xl">
+        <div
+          className="max-w-xl"
+          data-tts={[
+            [settings.eyebrow, settings.title].filter(Boolean).join(' '),
+            settings.subtitle,
+          ]
+            .filter(Boolean)
+            .join('. ')}
+        >
           <p className="mb-3 text-xs sm:text-sm font-bold tracking-[0.24em] text-[#f3c338]">
             {settings.eyebrow}
           </p>
@@ -133,6 +157,7 @@ function Profile({ settings }: { settings: ProfileSettings }) {
             <Link
               key={card.title}
               href={card.href || '#'}
+              data-tts={[card.title, card.description].filter(Boolean).join(' || ')}
               className="group relative h-[112px] sm:h-[130px] md:h-[180px] overflow-hidden rounded-xl md:rounded-2xl bg-[#172033] shadow-md md:col-span-3 cursor-pointer grayscale-0 md:grayscale transition-all duration-500 ease-in-out md:hover:grayscale-0 md:hover:scale-[1.02] hover:shadow-xl"
             >
               <img
@@ -155,6 +180,7 @@ function Profile({ settings }: { settings: ProfileSettings }) {
             <Link
               key={card.title}
               href={card.href || '#'}
+              data-tts={[card.title, card.description].filter(Boolean).join(' || ')}
               className={`group relative h-[112px] sm:h-[130px] md:h-[180px] overflow-hidden rounded-xl md:rounded-2xl bg-[#172033] shadow-md md:col-span-4 cursor-pointer grayscale-0 md:grayscale transition-all duration-500 ease-in-out md:hover:grayscale-0 md:hover:scale-[1.02] hover:shadow-xl ${
                 profileCards.length % 2 === 1 && idx === rest.length - 1
                   ? 'col-span-2'
@@ -325,6 +351,11 @@ function AnnouncementList({ items }: { items: NewsItem[] }) {
         <Link
           key={item.slug}
           href={`/pengumuman/${item.slug}`}
+          data-tts={
+            item.date
+              ? `${item.title} || Pengumuman ini dirilis pada tanggal ${item.date}`
+              : item.title
+          }
           className="group p-1 sm:p-1.5 rounded-2xl sm:rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col"
         >
           <div className="flex flex-row sm:flex-col flex-1 rounded-xl sm:rounded-2xl bg-white border border-slate-200/90 overflow-hidden shadow-sm transition-all duration-300 group-hover:border-[#159447]/40">
@@ -372,6 +403,11 @@ function NewsCardList({ items }: { items: NewsItem[] }) {
         <Link
           key={item.slug}
           href={`/berita/${item.slug}`}
+          data-tts={
+            item.date
+              ? `${item.title} || Berita ini dirilis pada tanggal ${item.date}`
+              : item.title
+          }
           className="group p-1 sm:p-1.5 rounded-2xl sm:rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col"
         >
           <div className="flex flex-row sm:flex-col flex-1 rounded-xl sm:rounded-2xl bg-white border border-slate-200/90 overflow-hidden shadow-sm transition-all duration-300 group-hover:border-[#159447]/40">
@@ -783,6 +819,9 @@ function Opd({
                           )
 
                           const itemKey = `${service.id || 'service'}-${index}`
+                          const serviceTts = [service.title, service.subtitle]
+                            .filter(Boolean)
+                            .join(' || ')
 
                           if (
                             service.subItems &&
@@ -791,6 +830,7 @@ function Opd({
                             return (
                               <button
                                 key={itemKey}
+                                data-tts={serviceTts}
                                 onClick={() => openModal(service)}
                                 className={outerClasses}
                               >
@@ -802,6 +842,7 @@ function Opd({
                           return (
                             <button
                               key={itemKey}
+                              data-tts={serviceTts}
                               onClick={() =>
                                 service.href && service.href !== '#'
                                   ? openIframeModal(service.href, service.title)
@@ -942,11 +983,15 @@ function Opd({
                     )
 
                     const itemKey = `${item.id || 'modal-item'}-${index}`
+                    const modalItemTts = [item.title, item.subtitle]
+                      .filter(Boolean)
+                      .join(' || ')
 
                     if (item.subItems && item.subItems.length > 0) {
                       return (
                         <button
                           key={itemKey}
+                          data-tts={modalItemTts}
                           onClick={() => openSubModal(item)}
                           className={outerClasses}
                         >
@@ -958,6 +1003,7 @@ function Opd({
                     return (
                       <button
                         key={itemKey}
+                        data-tts={modalItemTts}
                         onClick={() =>
                           item.href && item.href !== '#'
                             ? openIframeModal(item.href, item.title)
@@ -1301,6 +1347,11 @@ function TransparansiDokumen() {
               currentDocuments.map((doc) => (
                 <div
                   key={doc.id}
+                  data-tts={
+                    doc.date
+                      ? `${doc.title} || Dokumen ini diberlakukan sejak tanggal ${doc.date}`
+                      : doc.title
+                  }
                   className="group p-1 sm:p-1.5 rounded-2xl sm:rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col min-w-0 w-full"
                 >
                   <div className="flex flex-col flex-1 rounded-xl sm:rounded-2xl bg-white border border-slate-200/90 p-2.5 sm:p-4 shadow-sm transition-all duration-300 group-hover:border-[#159447]/40 min-w-0 overflow-hidden">
@@ -1331,12 +1382,14 @@ function TransparansiDokumen() {
                     <div className="flex gap-1.5 sm:gap-2 mt-auto">
                       <button
                         onClick={() => handleViewClick(doc)}
+                        data-tts="Lihat"
                         className="flex-1 rounded-lg bg-[#f8f9fa] border border-slate-200/80 px-2 py-1.5 text-center text-[11px] sm:text-xs font-semibold text-[#6b7280] hover:bg-[#e5e7eb] hover:text-[#1f2937] transition-colors cursor-pointer"
                       >
                         Lihat
                       </button>
                       <button
                         onClick={() => setDownloadConfirm(doc)}
+                        data-tts="Unduh"
                         className="flex-1 rounded-lg bg-[#159447] px-2 py-1.5 text-center text-[11px] sm:text-xs font-semibold text-white hover:bg-[#0f7a36] transition-colors cursor-pointer"
                       >
                         Unduh
@@ -1759,7 +1812,10 @@ function MediaSection({ settings }: { settings: MediaSettings }) {
     <section className="bg-white px-4 pb-8 sm:pb-10 md:px-8 lg:px-12 md:pb-16">
       <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12 lg:items-start">
         <div className="lg:col-span-4 lg:relative lg:h-full">
-          <div className="group p-1 sm:p-1.5 rounded-[18px] sm:rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col lg:absolute lg:inset-0">
+          <div
+            data-tts={(settings.gprTitle || 'GPR Komdigi').replace(/\bKOMDIGI\b/g, 'Komdigi')}
+            className="group p-1 sm:p-1.5 rounded-[18px] sm:rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col lg:absolute lg:inset-0"
+          >
             <div className="flex flex-col flex-1 h-full rounded-[14px] sm:rounded-2xl bg-white border border-slate-200/90 p-2.5 sm:p-5 shadow-sm transition-all duration-300 group-hover:border-[#159447]/40">
               <div className="flex items-center justify-between gap-2 sm:gap-3 pb-2.5 mb-2.5 sm:pb-4 sm:mb-4 border-b border-slate-100 shrink-0">
                 <div className="min-w-0">
@@ -1781,6 +1837,7 @@ function MediaSection({ settings }: { settings: MediaSettings }) {
                   }
                   target="_blank"
                   rel="noopener noreferrer"
+                  data-tts="Portal GPR Komdigi"
                   className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 sm:px-3.5 py-1.5 min-h-[44px] sm:min-h-0 text-xs font-semibold text-[#172135] transition-colors hover:border-[#159447] hover:text-[#159447]"
                 >
                   Portal
@@ -1820,7 +1877,10 @@ function MediaSection({ settings }: { settings: MediaSettings }) {
         </div>
 
         <div className="lg:col-span-8">
-          <div className="group p-1 sm:p-1.5 rounded-[18px] sm:rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col">
+          <div
+            data-tts="Video profil Kota Sukabumi"
+            className="group p-1 sm:p-1.5 rounded-[18px] sm:rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col"
+          >
             <div className="aspect-video w-full overflow-hidden rounded-[14px] sm:rounded-2xl border border-slate-200/90 bg-slate-900 shadow-sm transition-all duration-300 group-hover:border-[#159447]/40">
               <iframe
                 src={normalizeYoutubeEmbedUrl(settings.youtubeEmbedUrl)}
