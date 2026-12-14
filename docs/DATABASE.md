@@ -19,7 +19,7 @@ Aplikasi Portal Resmi Pemerintah Kota Sukabumi menggunakan **PostgreSQL** (skema
 
 | Kelompok | Daftar Tabel | Sumber Definisi |
 | :--- | :--- | :--- |
-| **1. Tabel Inti (Migrasi SQL Resmi)** | `users`, `sessions`, `password_histories`, `categories`, `berita`, `berita_categories`, `profile_pages`, `pengumuman` | `migrations/001` s.d. `006` & `scripts/migrations.sql` |
+| **1. Tabel Inti (Migrasi SQL Resmi)** | `users`, `sessions`, `password_histories`, `password_reset_tokens`, `categories`, `berita`, `berita_categories`, `profile_pages`, `pengumuman` | `migrations/001` s.d. `010` & `scripts/migrations.sql` |
 | **2. Tabel *Auto-Create* (Runtime / Seed)** | `site_settings`, `event_banners`, `transparansi` | `lib/site-settings/seed.ts`, `lib/banner/actions.ts`, `lib/transparansi/actions.ts` |
 | **3. Tabel Arsip Warisan (*Legacy WordPress*)** | `wp_posts`, `wp_postmeta`, `wp_terms`, `wp_term_taxonomy`, `wp_term_relationships` | Impor opsional dari dump arsip lama (*read-only fallback*) |
 
@@ -27,12 +27,13 @@ Aplikasi Portal Resmi Pemerintah Kota Sukabumi menggunakan **PostgreSQL** (skema
 
 ## 2. Diagram Entity Relationship (ERD)
 
-Diagram berikut mencakup seluruh **11 tabel aktif aplikasi** pada skema `public` beserta kunci utama (`PK`), kunci asing (`FK`), kunci unik (`UK`), dan kardinalitas relasinya:
+Diagram berikut mencakup seluruh **12 tabel aktif aplikasi** pada skema `public` beserta kunci utama (`PK`), kunci asing (`FK`), kunci unik (`UK`), dan kardinalitas relasinya:
 
 ```mermaid
 erDiagram
     users ||--o{ sessions : "memiliki"
     users ||--o{ password_histories : "menyimpan_riwayat"
+    users ||--o{ password_reset_tokens : "meminta_reset_sandi"
     users |o--o{ berita : "menulis"
     categories |o--o{ berita : "kategori_utama"
     berita ||--o{ berita_categories : "memiliki"
@@ -44,7 +45,15 @@ erDiagram
         varchar email UK
         text password_hash
         varchar role
+        boolean is_primary
         boolean is_active
+        text avatar_url
+        text totp_secret_encrypted
+        boolean totp_enabled
+        timestamptz totp_verified_at
+        bigint totp_last_step
+        int totp_failed_attempts
+        timestamptz totp_locked_until
         timestamptz password_changed_at
         boolean must_change_password
         timestamptz created_at
@@ -56,6 +65,7 @@ erDiagram
         varchar token_hash UK
         int user_id FK
         timestamptz expires_at
+        timestamptz totp_verified_until
         timestamptz created_at
     }
 
@@ -63,6 +73,15 @@ erDiagram
         serial id PK
         int user_id FK
         text password_hash
+        timestamptz created_at
+    }
+
+    password_reset_tokens {
+        serial id PK
+        int user_id FK
+        varchar token_hash UK
+        timestamptz expires_at
+        timestamptz used_at
         timestamptz created_at
     }
 
@@ -162,8 +181,8 @@ erDiagram
 ### A. Autentikasi, Sesi, & RBAC
 
 #### 1. `public.users`
-- **Sumber definisi**: `migrations/004_create_users_and_sessions.sql`
-- **Fungsi**: Menyimpan akun pengelola CMS beserta peran RBAC, status aktif, dan kontrol masa berlaku kata sandi.
+- **Sumber definisi**: `migrations/004_create_users_and_sessions.sql`, `migrations/007_add_user_is_primary.sql`, `migrations/009_add_totp_step_up.sql`, dan `scripts/migrations.sql`
+- **Fungsi**: Menyimpan akun pengelola CMS beserta peran RBAC, penanda Super Admin Utama, foto profil, konfigurasi Google Authenticator (TOTP), status aktif, dan kontrol masa berlaku kata sandi.
 
 | Nama Kolom | Tipe Data | Constraint / Default | Keterangan |
 | :--- | :--- | :--- | :--- |
@@ -172,15 +191,23 @@ erDiagram
 | `email` | `VARCHAR(150)` | `NOT NULL`, `UNIQUE` | Alamat email login (disimpan huruf kecil) |
 | `password_hash` | `TEXT` | `NOT NULL` | Hash kata sandi bcrypt (12 *salt rounds*) |
 | `role` | `VARCHAR(30)` | `NOT NULL`, `CHECK (role IN ('SUPER_ADMIN', 'ADMIN_BERITA', 'REPORTER'))` | Peran hak akses pengguna |
+| `is_primary` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` | Penanda **Super Admin Utama** (dibatasi maksimal 1 baris `TRUE` oleh indeks unik parsial) |
 | `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Status aktif/nonaktif akun |
+| `avatar_url` | `TEXT` | *Nullable* | Path foto profil pengguna (`/uploads/avatars/...`) |
+| `totp_secret_encrypted` | `TEXT` | *Nullable* | *Secret* TOTP Google Authenticator terenkripsi AES-256-GCM (`v1:<iv>:<tag>:<cipher>`) |
+| `totp_enabled` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` | Status aktif verifikasi *step-up* Google Authenticator |
+| `totp_verified_at` | `TIMESTAMPTZ` | *Nullable* | Waktu aktivasi / verifikasi TOTP terakhir |
+| `totp_last_step` | `BIGINT` | *Nullable* | *Time-step* kode TOTP terakhir yang digunakan (mencegah *replay* kode 30 detik yang sama) |
+| `totp_failed_attempts` | `INTEGER` | `NOT NULL DEFAULT 0` | Jumlah percobaan gagal kode TOTP berturut-turut |
+| `totp_locked_until` | `TIMESTAMPTZ` | *Nullable* | Batas waktu penguncian sementara verifikasi TOTP (15 menit setelah 5 kali gagal) |
 | `password_changed_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Waktu perubahan sandi terakhir (acuan kedaluwarsa) |
 | `must_change_password` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` | Penanda wajib ganti sandi pada login berikutnya |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Waktu pembuatan akun |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Waktu pembaruan data akun terakhir |
 
 #### 2. `public.sessions`
-- **Sumber definisi**: `migrations/004_create_users_and_sessions.sql`
-- **Fungsi**: Menyimpan sesi login aktif berbasis hash SHA-256 dari cookie `sukabumi_session`.
+- **Sumber definisi**: `migrations/004_create_users_and_sessions.sql`, `migrations/009_add_totp_step_up.sql`, dan `scripts/migrations.sql`
+- **Fungsi**: Menyimpan sesi login aktif berbasis hash SHA-256 dari cookie `sukabumi_session` beserta masa berlaku jendela verifikasi *step-up* TOTP.
 
 | Nama Kolom | Tipe Data | Constraint / Default | Keterangan |
 | :--- | :--- | :--- | :--- |
@@ -188,6 +215,7 @@ erDiagram
 | `token_hash` | `VARCHAR(64)` | `NOT NULL`, `UNIQUE` | Hash SHA-256 token sesi (token mentah hanya di cookie) |
 | `user_id` | `INTEGER` | `NOT NULL`, `REFERENCES public.users(id) ON DELETE CASCADE` | Pemilik sesi |
 | `expires_at` | `TIMESTAMPTZ` | `NOT NULL` | Waktu kedaluwarsa sesi (1 hari atau 7 hari jika *Ingat saya*) |
+| `totp_verified_until` | `TIMESTAMPTZ` | *Nullable* | Batas waktu validasi *step-up* TOTP aktif pada sesi (10 menit sejak verifikasi terakhir) |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Waktu sesi dibuat |
 
 #### 3. `public.password_histories`
@@ -201,6 +229,19 @@ erDiagram
 | `password_hash` | `TEXT` | `NOT NULL` | Hash bcrypt sandi yang pernah digunakan |
 | `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Waktu pencatatan hash |
 
+#### 4. `public.password_reset_tokens`
+- **Sumber definisi**: `migrations/010_create_password_reset_tokens.sql`
+- **Fungsi**: Menyimpan token sekali pakai (berlaku 30 menit) untuk alur reset kata sandi mandiri melalui email (`/lupa-sandi` dan `/reset-sandi`).
+
+| Nama Kolom | Tipe Data | Constraint / Default | Keterangan |
+| :--- | :--- | :--- | :--- |
+| `id` | `SERIAL` | `PRIMARY KEY` | ID unik token reset |
+| `user_id` | `INTEGER` | `NOT NULL`, `REFERENCES public.users(id) ON DELETE CASCADE` | Pengguna yang meminta reset kata sandi |
+| `token_hash` | `VARCHAR(64)` | `NOT NULL`, `UNIQUE` | Hash SHA-256 dari token 32-byte acak (token mentah hanya dikirim via tautan email) |
+| `expires_at` | `TIMESTAMPTZ` | `NOT NULL` | Waktu kedaluwarsa token (30 menit sejak dibuat) |
+| `used_at` | `TIMESTAMPTZ` | *Nullable* | Waktu token dipakai untuk memperbarui sandi (`NULL` jika belum digunakan) |
+| `created_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Waktu pembuatan token |
+
 ---
 
 ### B. Manajemen Berita & Kategori
@@ -209,7 +250,7 @@ erDiagram
 - **Sumber definisi**: `migrations/001_create_berita_table.sql`
 - **Nilai valid**: `'DRAFT'`, `'SUBMITTED'`, `'PUBLISHED'`.
 
-#### 4. `public.categories`
+#### 5. `public.categories`
 - **Sumber definisi**: `migrations/001_create_berita_table.sql`
 - **Fungsi**: Tabel master kategori berita yang digunakan untuk pengelompokan dan filter berita.
 
@@ -220,7 +261,7 @@ erDiagram
 | `slug` | `VARCHAR(120)` | `NOT NULL`, `UNIQUE` | Slug ramah URL untuk filter kategori |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL DEFAULT NOW()` | Waktu pembuatan kategori |
 
-#### 5. `public.berita`
+#### 6. `public.berita`
 - **Sumber definisi**: `migrations/001_create_berita_table.sql`, `migrations/002_add_berita_visibility_flags.sql`, `migrations/004_create_users_and_sessions.sql`, `migrations/005_backfill_legacy_berita_author_id.sql`
 - **Fungsi**: Menyimpan naskah berita mandiri hasil pengelolaan CMS (terpisah dari arsip warisan WordPress).
 
@@ -245,7 +286,7 @@ erDiagram
 
 > **Catatan Operasional Kolom `uuid`**: Kueri panel admin (`lib/db/news-admin.ts`) juga memanfaatkan kolom `uuid` (`UUID`, untuk parameter tautan sunting `?ref=<uuid>`). Pastikan kolom `uuid UUID DEFAULT gen_random_uuid()` tersedia pada tabel `public.berita` apabila memulai dari basis data kosong tanpa dump awal.
 
-#### 6. `public.berita_categories`
+#### 7. `public.berita_categories`
 - **Sumber definisi**: `scripts/migrations.sql` dan *auto-create* di `lib/berita/category.ts`
 - **Fungsi**: Tabel penghubung (*junction table*) relasi banyak-ke-banyak agar satu berita dapat memiliki 1 hingga 3 kategori sekaligus.
 
@@ -259,7 +300,7 @@ erDiagram
 
 ### C. Informasi Publik & Pengaturan Situs
 
-#### 7. `public.pengumuman`
+#### 8. `public.pengumuman`
 - **Sumber definisi**: `migrations/006_create_pengumuman_table.sql`
 - **Fungsi**: Menyimpan data pengumuman resmi pemerintah kota beserta thumbnail dan berkas lampiran PDF.
 
@@ -277,7 +318,7 @@ erDiagram
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL DEFAULT NOW()` | Waktu pembuatan data |
 | `updated_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL DEFAULT NOW()` | Waktu pembaruan terakhir |
 
-#### 8. `public.profile_pages`
+#### 9. `public.profile_pages`
 - **Sumber definisi**: `migrations/003_create_profile_pages_table.sql`
 - **Fungsi**: Menyimpan konten CMS untuk 7 halaman detail Profil Kota (`sejarah`, `visi-misi`, `lambang`, `geografi`, `sosial-ekonomi`, `dalam-angka`, `uks`).
 
@@ -295,17 +336,17 @@ erDiagram
 | `extra_data` | `JSONB` | `NOT NULL DEFAULT '{}'::jsonb` | Data terstruktur tambahan khusus tiap halaman |
 | `updated_at` | `TIMESTAMPTZ` | `NOT NULL DEFAULT NOW()` | Waktu pembaruan terakhir |
 
-#### 9. `public.site_settings`
-- **Sumber definisi**: *Auto-create* via `lib/site-settings/seed.ts`
-- **Fungsi**: Menyimpan konfigurasi dinamis bagian beranda, identitas situs, tautan layanan, dan footer dalam format `JSONB`.
+#### 10. `public.site_settings`
+- **Sumber definisi**: *Auto-create* via `lib/site-settings/seed.ts` dan pembaruan kunci bagian via `migrations/008_replace_welcome_with_popup_setting.sql`
+- **Fungsi**: Menyimpan konfigurasi dinamis bagian beranda, pop-up beranda, identitas situs, tautan layanan, dan footer dalam format `JSONB`.
 
 | Nama Kolom | Tipe Data | Constraint / Default | Keterangan |
 | :--- | :--- | :--- | :--- |
-| `section_key` | `VARCHAR(64)` | `PRIMARY KEY` | Kunci bagian pengaturan (contoh: `hero`, `footer`, dll.) |
+| `section_key` | `VARCHAR(64)` | `PRIMARY KEY` | Kunci bagian pengaturan (`hero`, `popup`, `profile`, `media`, `opd`, `partners`, `headerFooter`; kunci lama `welcome` telah digantikan oleh `popup`) |
 | `data` | `JSONB` | `NOT NULL` | Objek konfigurasi JSON untuk bagian tersebut |
 | `updated_at` | `TIMESTAMP WITHOUT TIME ZONE` | `DEFAULT CURRENT_TIMESTAMP` | Waktu pembaruan terakhir |
 
-#### 10. `public.event_banners`
+#### 11. `public.event_banners`
 - **Sumber definisi**: *Auto-create* via `ensureEventBannersTable()` di `lib/banner/actions.ts`
 - **Fungsi**: Menyimpan daftar banner/slider kegiatan yang tampil pada halaman beranda.
 
@@ -319,7 +360,7 @@ erDiagram
 | `is_active` | `BOOLEAN` | `DEFAULT TRUE` | Status aktif/nonaktif penayangan |
 | `created_at` | `TIMESTAMP WITHOUT TIME ZONE` | `DEFAULT CURRENT_TIMESTAMP` | Waktu pembuatan banner |
 
-#### 11. `public.transparansi`
+#### 12. `public.transparansi`
 - **Sumber definisi**: *Auto-create* via `ensureTransparansiTable()` di `lib/transparansi/actions.ts`
 - **Fungsi**: Menyimpan katalog dokumen keterbukaan informasi/transparansi publik berbentuk PDF.
 
@@ -350,6 +391,10 @@ Selain indeks otomatis dari `PRIMARY KEY` dan `UNIQUE` (seperti `users.email`, `
 | `idx_sessions_token_hash` | `public.sessions` | `(token_hash)` | `004_create_users_and_sessions.sql` | Validasi cookie sesi pada setiap permintaan terautentikasi |
 | `idx_sessions_user_id` | `public.sessions` | `(user_id)` | `004_create_users_and_sessions.sql` | Pencabutan seluruh sesi aktif pengguna saat ganti/reset sandi |
 | `idx_password_histories_user_created` | `public.password_histories` | `(user_id, created_at DESC)` | `004_create_users_and_sessions.sql` | Pemeriksaan pencegahan penggunaan ulang kata sandi lama |
+| `idx_users_single_primary_super_admin` | `public.users` | `(is_primary) WHERE is_primary = TRUE` *(UNIQUE)* | `007_add_user_is_primary.sql` | Menjamin hanya ada tepat satu akun **Super Admin Utama** di seluruh sistem |
+| `idx_password_reset_tokens_token_hash` | `public.password_reset_tokens` | `(token_hash)` | `010_create_password_reset_tokens.sql` | Validasi cepat tautan reset kata sandi pada `/reset-sandi` |
+| `idx_password_reset_tokens_user_id` | `public.password_reset_tokens` | `(user_id)` | `010_create_password_reset_tokens.sql` | Penghapusan/pencabutan token reset lama milik pengguna yang sama |
+| `idx_password_reset_tokens_expires_at` | `public.password_reset_tokens` | `(expires_at)` | `010_create_password_reset_tokens.sql` | Pembersihan dan pengecekan token reset yang telah kedaluwarsa |
 | `idx_pengumuman_status_published_at` | `public.pengumuman` | `(status, published_at DESC)` | `006_create_pengumuman_table.sql` | Daftar pengumuman publik berstatus tayang |
 | `idx_pengumuman_created_at` | `public.pengumuman` | `(created_at DESC)` | `006_create_pengumuman_table.sql` | Daftar manajemen pengumuman pada panel admin |
 
@@ -393,5 +438,5 @@ psql -U smi_app -h localhost -d db_smi_prod -f backup_db_smi_YYYYMMDD.sql
 ```
 
 ### Rujukan Lanjutan
-- Untuk urutan eksekusi lengkap migrasi SQL (`001` s.d. `006`) dan *seeding* awal, lihat **`docs/DEPLOYMENT.md` Bagian 4**.
-- Untuk konfigurasi otomasi *cron job* backup harian (database + folder `public/uploads`) dan prosedur pemulihan darurat akun Super Admin, lihat **`docs/DEPLOYMENT.md` Bagian 8**.
+- Untuk urutan eksekusi lengkap migrasi SQL (`001` s.d. `010`) dan *seeding* awal, lihat **`docs/DEPLOYMENT.md` Bagian 4**.
+- Untuk konfigurasi otomasi *cron job* backup harian (database + folder `public/uploads`) serta prosedur pemulihan darurat akun Super Admin (`reset:superadmin`) dan reset Google Authenticator (`reset:totp`), lihat **`docs/DEPLOYMENT.md` Bagian 8**.

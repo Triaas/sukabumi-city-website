@@ -25,9 +25,9 @@ Sistem menggunakan pengaturan hak akses berbasis peran (*Role-Based Access Contr
 | **Mengelola Master Kategori Berita** | Tidak (hanya memilih) | Ya (`/admin/berita/kategori`) | Ya (`/admin/berita/kategori`) | Menambah, mengubah nama, memindahkan berita, dan menghapus kategori |
 | **Pengumuman, Transparansi Dokumen, Banner Beranda, & Pengaturan Beranda/Profil Kota** | Tidak | Tidak | Ya | Pengelolaan modul portal menyeluruh khusus peran `SUPER_ADMIN` |
 | **Manajemen User (`/admin/users`)** | Tidak | Tidak | Ya (Berjenjang) | **Super Admin Utama** mengelola semua akun termasuk `SUPER_ADMIN`; **Super Admin 2** hanya mengelola `ADMIN_BERITA` dan `REPORTER` (rincian di Bab 6.6) |
-| **Edit Profil & Ubah Kata Sandi Mandiri** | Ya (`/reporter/profil`) | Ya (`/admin/profil`) | Ya (`/admin/profil`) | Berlaku untuk seluruh pengguna aktif |
+| **Edit Profil, Foto Profil, & Ubah Kata Sandi Mandiri** | Ya (`/reporter/profil` — foto profil & sandi) | Ya (`/admin/profil` — foto profil & sandi) | Ya (`/admin/profil` — nama, foto profil, sandi, & TOTP) | Nama lengkap `REPORTER` dan `ADMIN_BERITA` dikunci (hanya diubah oleh `SUPER_ADMIN`); `SUPER_ADMIN` memiliki pengaturan Google Authenticator (TOTP) |
 
-> **Catatan Cakupan Dokumen**: Panduan ini mencakup operasional umum, peran **`REPORTER`**, peran **`ADMIN_BERITA`**, serta operasional **`SUPER_ADMIN`** untuk **Pengaturan Header & Footer (Tautan Terkait)** dan **Manajemen User** pada **Bab 6**. Subbab `SUPER_ADMIN` lainnya (*Dashboard Menyeluruh*, *Pengumuman*, *Transparansi Dokumen*, *Banner Beranda*, dan tab pengaturan lainnya) ditandai *(Dalam Penyusunan)* sambil menunggu tahap finalisasi dokumentasi.
+> **Catatan Cakupan Dokumen**: Panduan ini mencakup operasional umum (termasuk reset sandi mandiri via email dan konfirmasi keluar), peran **`REPORTER`** & **`ADMIN_BERITA`** (termasuk *auto-save* draf dua lapis), operasional **`SUPER_ADMIN`** untuk **Pop-up Beranda**, **Header & Footer (Tautan Terkait)**, serta **Manajemen User & Google Authenticator (TOTP)** pada **Bab 6**, ditambah fitur aksesibilitas **Pembaca Suara (*Text-to-Speech*)** portal publik pada **Bab 7**. Subbab `SUPER_ADMIN` lainnya (*Dashboard Menyeluruh*, *Pengumuman*, *Transparansi Dokumen*, *Banner Beranda*, dan tab pengaturan lainnya) ditandai *(Dalam Penyusunan)* sambil menunggu tahap finalisasi dokumentasi.
 
 ---
 
@@ -43,7 +43,7 @@ Sistem menggunakan pengaturan hak akses berbasis peran (*Role-Based Access Contr
    - Akun `REPORTER` akan diarahkan ke halaman **Berita Saya** (`/reporter/berita`).
    - Akun `ADMIN_BERITA` dan `SUPER_ADMIN` akan diarahkan ke halaman **Dashboard** (`/admin`).
 
-> **Perlindungan Keamanan Login**: Apabila terjadi **5 kali percobaan gagal** (email atau kata sandi salah) dalam rentang **15 menit**, sistem akan mengunci sementara akses masuk dan menampilkan kotak peringatan merah disertai **hitung mundur waktu tunggu secara *real-time* (`MM:SS`)**, misalnya *"Terlalu banyak percobaan gagal. Silakan coba lagi dalam 14:59."* Tunggu hingga hitung mundur selesai sebelum mencoba kembali, atau hubungi Super Admin apabila lupa kata sandi. Apabila Anda mengubah isi kolom **Alamat Email** (misalnya untuk masuk menggunakan akun lain), pesan peringatan dan timer hitung mundur akan otomatis hilang.
+> **Perlindungan Keamanan Login**: Apabila terjadi **5 kali percobaan gagal** (email atau kata sandi salah) dalam rentang **15 menit**, sistem akan mengunci sementara akses masuk dan menampilkan kotak peringatan merah disertai **hitung mundur waktu tunggu secara *real-time* (`MM:SS`)**, misalnya *"Terlalu banyak percobaan gagal. Silakan coba lagi dalam 14:59."* Tunggu hingga hitung mundur selesai sebelum mencoba kembali, atau gunakan tautan **Lupa kata sandi?** (lihat Subbab 2.5) / hubungi Super Admin apabila lupa kata sandi. Apabila Anda mengubah isi kolom **Alamat Email** (misalnya untuk masuk menggunakan akun lain), pesan peringatan dan timer hitung mundur akan otomatis hilang.
 
 ### 2.2. Alur Pembaruan Kata Sandi Wajib
 
@@ -62,21 +62,37 @@ Pada kondisi tertentu, sistem akan otomatis mengarahkan Anda ke halaman **Perbar
 
 *(Jika Anda ingin berpindah akun pada halaman ini, klik tombol **Keluar dari Akun** di bagian bawah kartu.)*
 
-### 2.3. Mengelola Profil & Mengubah Kata Sandi Secara Mandiri
+### 2.3. Mengelola Profil, Foto Profil (Avatar), & Kata Sandi Secara Mandiri
 
-Anda dapat memperbarui nama tampilan atau mengganti kata sandi kapan saja:
+Anda dapat memperbarui foto profil atau mengganti kata sandi kapan saja:
 1. Klik kartu nama profil Anda di **pojok kiri bawah sidebar**.
-2. Pilih menu **Edit Profil** (membuka `/reporter/profil` untuk Reporter atau `/admin/profil` untuk Admin Berita).
-3. Pada halaman **Pengaturan Profil**, tersedia dua panel:
-   - **Informasi Profil**: Ubah **Nama Lengkap** Anda lalu klik simpan. Alamat email dan peran akun bersifat tetap (hanya dapat diubah oleh Super Admin).
+2. Pilih menu **Edit Profil** (membuka `/reporter/profil` untuk Reporter atau `/admin/profil` untuk Admin Berita & Super Admin).
+3. Pada halaman **Pengaturan Profil**, tersedia panel berikut:
+   - **Informasi Profil & Foto Profil (Avatar)**:
+     - **Foto Profil**: Unggah atau ganti foto profil Anda (format **JPG, PNG, atau WebP**, ukuran maksimal **5 MB**), atau hapus foto untuk kembali menampilkan inisial nama. Foto profil otomatis tersinkronisasi pada sidebar dan atribusi penulis berita.
+     - **Nama Lengkap**: Khusus peran **`SUPER_ADMIN`** dapat mengubah nama lengkapnya secara mandiri. Untuk peran **`REPORTER`** dan **`ADMIN_BERITA`**, kolom Nama Lengkap **dikunci** (*read-only*) demi konsistensi identitas penulis; hubungi Super Admin apabila perlu perbaikan nama.
+     - **Alamat Email & Peran**: Bersifat tetap dan hanya dapat diubah oleh Super Admin.
    - **Ubah Kata Sandi**: Masukkan *Kata Sandi Saat Ini*, *Kata Sandi Baru* (minimal 8 karakter, kombinasi huruf dan angka, tidak mengulang sandi lama), dan *Konfirmasi Kata Sandi Baru*, lalu simpan.
+   - **Keamanan 2 Langkah — Google Authenticator (Khusus `SUPER_ADMIN`)**: Tersedia kartu pengaturan TOTP pada `/admin/profil` untuk mengamankan aksi sensitif di Manajemen User (rincian pada Bab 6.6).
 
 ### 2.4. Cara Keluar (Logout) dengan Aman
 
 Selalu keluar dari akun Anda setelah selesai bertugas, terutama jika menggunakan komputer bersama:
 1. Klik kartu nama profil Anda di **pojok kiri bawah sidebar**.
 2. Klik menu **Keluar** (berwarna merah).
-3. Sesi Anda akan dihapus dan browser akan kembali ke halaman **Masuk Portal Pengelola**.
+3. Jendela **Konfirmasi Keluar** (*"Apakah Anda yakin ingin keluar dari akun ini?"*) akan muncul untuk mencegah keluar tanpa sengaja. Klik **Keluar** untuk mengonfirmasi (atau **Batal** / tombol `Esc` untuk tetap masuk).
+4. Setelah dikonfirmasi, sesi Anda akan dihapus dan browser akan kembali ke halaman **Masuk Portal Pengelola**.
+
+### 2.5. Lupa Kata Sandi & Reset Mandiri melalui Email (`/lupa-sandi`)
+
+Apabila Anda lupa kata sandi login, Anda dapat mengatur ulang kata sandi secara mandiri tanpa harus menunggu Super Admin (selama konfigurasi email SMTP aktif di server):
+1. Pada halaman **Masuk Portal Pengelola** (`/login`), klik tautan **Lupa kata sandi?** untuk membuka `/lupa-sandi`.
+2. Masukkan **Alamat Email** akun kedinasan Anda lalu klik tombol kirim tautan reset.
+   - Demi keamanan privasi akun, sistem menampilkan pesan konfirmasi netral meskipun email tidak terdaftar.
+   - Permintaan reset dibatasi *rate limit* (**5 percobaan / 15 menit**) untuk mencegah penyalahgunaan.
+3. Buka kotak masuk email Anda dan klik tautan reset kata sandi (`/reset-sandi?token=...`). Tautan bersifat **sekali pakai** dan berlaku selama **30 menit**.
+4. Pada halaman **Reset Kata Sandi**, masukkan **Kata Sandi Baru** (minimal 8 karakter, kombinasi huruf dan angka, tidak mengulang kata sandi lama) dan **Konfirmasi Kata Sandi Baru**, lalu simpan.
+5. Setelah berhasil, seluruh sesi login lama Anda otomatis dicabut dan Anda dapat masuk kembali menggunakan kata sandi baru.
 
 ---
 
@@ -113,7 +129,10 @@ Setelah masuk, Anda berada di **Portal Reporter** dengan navigasi utama di sisi 
    - **Pratinjau**: Menyimpan draf sementara lalu membuka tampilan pratinjau berita di tab baru agar Anda dapat memeriksa tata letaknya.
    - **Serahkan Draf** *(tombol hijau utama)*: Mengirim naskah yang sudah lengkap ke meja redaksi Admin Berita untuk ditinjau dan diterbitkan.
 
-> **Pengaman Perubahan Belum Tersimpan**: Jika Anda mengklik navigasi keluar saat masih ada perubahan yang belum disimpan, sistem akan menampilkan jendela konfirmasi untuk menyimpan ke draf terlebih dahulu agar tulisan tidak hilang.
+> **Simpan Otomatis Dua Lapis (*Auto-Save* Draf) & Pengaman Perubahan**:
+> - **Lapis 1 — Cadangan Lokal Browser**: Setiap perubahan ketikan otomatis dicadangkan di perangkat Anda dalam ~0,5 detik (bertahan hingga **7 hari**). Jika koneksi internet terputus (*Offline, tersimpan di perangkat*) atau tab tertutup tanpa sengaja, saat halaman dibuka kembali akan muncul banner pemulihan draf lokal.
+> - **Lapis 2 — Simpan Otomatis ke Server**: Untuk naskah baru atau yang berstatus **Draf**, sistem otomatis menyimpannya sebagai draf di server setelah ~3 detik berhenti mengetik (ditandai indikator *Tersimpan otomatis HH:MM WIB*).
+> - **Pengaman Navigasi**: Jika Anda mengklik navigasi keluar saat masih ada perubahan yang belum disimpan ke server, sistem menampilkan jendela konfirmasi untuk menyimpan ke draf terlebih dahulu agar tulisan tidak hilang.
 
 ### 3.3. Memahami Status Berita & Aksi pada Daftar "Berita Saya"
 
@@ -182,6 +201,8 @@ Klik menu **Berita** pada sidebar kiri untuk membuka halaman **Kelola Berita**.
    - Sebagai Admin Berita, Anda juga dapat membuat kategori baru langsung dari panel kategori melalui tombol **Tambah Kategori Baru** (maksimal 30 karakter).
 3. Pilih **Simpan Draf** (simpan internal), **Pratinjau** (lihat tampilan di tab baru), atau **Terbitkan Berita** (tayangkan langsung).
 
+> **Perilaku *Auto-Save* pada Editor Admin**: Sama seperti editor Reporter, naskah baru dan berstatus **Draf** akan tersimpan otomatis ke perangkat (lapis 1) dan ke server (lapis 2, *Tersimpan otomatis HH:MM WIB*). Namun, saat Anda menyunting berita yang berstatus **Perlu Peninjauan** atau sudah **Diterbitkan**, sistem hanya mengaktifkan **Cadangan lokal aktif** di perangkat agar tayangan publik/redaksi tidak berubah sebelum Anda menekan tombol **Simpan** atau **Simpan & Perbarui Tayangan**.
+
 #### D. Menyunting, Menurunkan Tayangan (*Unpublish*), dan Menghapus Berita
 Pada kolom **AKSI** di setiap baris tabel Kelola Berita, tersedia tombol berikut:
 1. **Pratinjau Naskah** *(ikon mata)*: Aktif untuk berita berstatus *Draf* dan *Perlu Peninjauan*. Untuk berita yang sudah *Diterbitkan*, klik langsung **Judul Berita** untuk membukanya di halaman publik.
@@ -229,6 +250,7 @@ Sesuai konfigurasi hak akses sistem, peran `ADMIN_BERITA` difokuskan khusus pada
 | Jenis Berkas | Format yang Diizinkan | Batas Ukuran Maksimal | Catatan Validasi |
 | :--- | :--- | :---: | :--- |
 | **Gambar Utama Berita** | JPG, JPEG, PNG, WebP | **5 MB** | Sistem memeriksa isi asli berkas (*magic bytes*); berkas yang sekadar diubah ekstensinya akan ditolak. |
+| **Foto Profil (Avatar)** | JPG, JPEG, PNG, WebP | **5 MB** | Validasi format & *magic bytes* serupa; disimpan di `/uploads/avatars/` dan tampil di sidebar serta atribusi berita. |
 
 **Tips agar gambar tampil optimal di portal:**
 - Gunakan foto berorientasi lanskap (*horizontal*, rasio 16:9 atau 4:3) agar tidak terpotong di kartu berita.
@@ -244,7 +266,10 @@ Sesuai konfigurasi hak akses sistem, peran `ADMIN_BERITA` difokuskan khusus pada
 
 | Kendala yang Dialami | Penyebab Umum | Solusi |
 | :--- | :--- | :--- |
-| **Gagal masuk dengan pesan *"Terlalu banyak percobaan gagal. Silakan coba lagi dalam MM:SS."*** | Salah memasukkan email/sandi sebanyak 5 kali dalam 15 menit. | Pantau hitung mundur *real-time* hingga `00:00` lalu coba masuk kembali dengan hati-hati. Jika ingin masuk memakai akun lain, ubah isi kolom **Alamat Email** agar peringatan dan timer hilang otomatis. Jika lupa kata sandi, hubungi Super Admin untuk reset sandi. |
+| **Gagal masuk dengan pesan *"Terlalu banyak percobaan gagal. Silakan coba lagi dalam MM:SS."*** | Salah memasukkan email/sandi sebanyak 5 kali dalam 15 menit. | Pantau hitung mundur *real-time* hingga `00:00` lalu coba masuk kembali dengan hati-hati. Jika ingin masuk memakai akun lain, ubah isi kolom **Alamat Email** agar peringatan dan timer hilang otomatis. Jika lupa kata sandi, gunakan tautan **Lupa kata sandi?** atau hubungi Super Admin. |
+| **Tautan reset kata sandi dari email tidak bisa dipakai / kedaluwarsa** | Tautan reset hanya berlaku **30 menit** dan bersifat **sekali pakai**. | Buka kembali `/lupa-sandi` untuk meminta tautan reset baru melalui email. |
+| **Kolom Nama Lengkap di halaman Edit Profil tidak bisa diubah** | Akun berstatus `REPORTER` atau `ADMIN_BERITA` (nama lengkap dikunci untuk konsistensi atribusi berita). | Hubungi **Super Admin** untuk memperbarui nama lengkap Anda melalui menu **Manajemen User**. |
+| **Perangkat Google Authenticator (`SUPER_ADMIN`) hilang atau tidak bisa diakses** | Verifikasi *step-up* TOTP aktif pada akun Super Admin sehingga aksi sensitif Manajemen User meminta kode 6 digit. | Hubungi tim IT / administrator server untuk menonaktifkan TOTP sementara melalui perintah CLI `pnpm run reset:totp -- <email_super_admin>`, lalu daftarkan ulang Google Authenticator di `/admin/profil`. |
 | **Diarahkan paksa ke halaman *Perbarui Kata Sandi* saat baru login** | Akun memakai sandi awal/sementara atau masa berlaku sandi (30 hari) sudah habis. | Buat kata sandi baru (minimal 8 karakter, huruf + angka, berbeda dari sandi-sandi sebelumnya) pada halaman tersebut. |
 | **Reporter tidak bisa menekan ikon Edit atau Hapus pada berita miliknya** | Status berita sedang **Diserahkan** atau sudah **Diterbitkan**. | Untuk berita berstatus *Diserahkan*, klik tombol **Tarik Naskah** (ikon panah melengkung kuning) agar kembali ke *Draf*. Untuk berita yang sudah *Diterbitkan*, koordinasikan dengan Admin Berita. |
 | **Draf Reporter tidak muncul di tabel Kelola Berita milik Admin Berita** | Reporter baru menekan *Simpan Draf* dan belum menyerahkannya. | Minta Reporter membuka drafnya lalu menekan tombol **Serahkan Draf**. |
@@ -272,9 +297,17 @@ Peran `SUPER_ADMIN` memiliki akses penuh ke seluruh modul CMS portal. Bagian di 
 
 ### 6.5. Pengaturan Beranda & Profil Kota (`/admin/pengaturan`)
 
-Menu **Pengaturan** memuat konfigurasi konten beranda pengunjung dan halaman profil kota.
+Menu **Pengaturan** memuat 7 tab konfigurasi konten beranda pengunjung (**Hero Section**, **Pop-up Beranda**, **Profil Kota**, **Media & GPR**, **Daftar OPD**, **Mitra / Partner**, dan **Header & Footer**) serta akses ke CMS halaman profil kota.
 
-#### A. Tab Header & Footer: Tautan Terkait
+#### A. Tab Pop-up Beranda
+Tab **Pop-up Beranda** menggantikan seksi Sambutan lama dan digunakan untuk menampilkan jendela pop-up informasi/pengumuman visual saat pengunjung membuka beranda portal:
+1. Buka menu **Pengaturan** (`/admin/pengaturan`) lalu pilih tab **Pop-up Beranda**.
+2. Atur sakelar aktif/nonaktif untuk menentukan apakah pop-up ditampilkan di beranda.
+3. Unggah **Gambar Pop-up** (format **JPG, PNG, atau WebP**, ukuran maksimal **5 MB**).
+4. *(Opsional)* Isi **Tautan Tujuan** apabila gambar pop-up dapat diklik menuju halaman tertentu — mendukung path internal (diawali `/`, misalnya `/pengumuman`) maupun URL eksternal (`https://...`).
+5. Klik **Simpan Perubahan** untuk menerapkan ke beranda publik.
+
+#### B. Tab Header & Footer: Tautan Terkait
 Bagian **Tautan Terkait di Footer** digunakan untuk mengelola daftar tautan situs lembaga/instansi terkait yang tampil di area footer portal publik:
 1. Buka menu **Pengaturan** (`/admin/pengaturan`) lalu pilih tab **Header & Footer**.
 2. Gulir ke bagian **Tautan Terkait di Footer**. Di samping judul bagian tampil indikator kuota **`(X / 5)`** yang menunjukkan jumlah tautan aktif dibandingkan batas maksimal.
@@ -323,7 +356,44 @@ Untuk menjaga keamanan tata kelola akun tingkat tertinggi, sistem membagi peran 
 3. **Nonaktifkan / Aktifkan Akun**: Klik **Nonaktifkan** untuk membekukan akses login pengguna secara langsung dan mencabut seluruh sesi aktifnya, atau **Aktifkan** untuk memulihkan akses.
 4. **Hapus Akun**: Klik **Hapus** untuk menghapus akun secara permanen. Apabila akun tersebut pernah menulis berita, seluruh arsip berita tetap aman tersimpan di portal dengan nama penulis yang sudah tercatat.
 
+#### D. Verifikasi 2 Langkah Google Authenticator (*TOTP Step-Up*)
+
+Untuk meningkatkan keamanan pengelolaan akun, setiap `SUPER_ADMIN` dapat mengaktifkan **Google Authenticator (TOTP)** sebagai verifikasi *step-up* tambahan:
+1. **Cara Mengaktifkan**:
+   - Buka **Edit Profil** (`/admin/profil`) lalu gulir ke kartu **Keamanan 2 Langkah (Google Authenticator)**.
+   - Klik tombol aktivasi untuk menampilkan **QR Code** (dan kunci manual cadangan).
+   - Pindai QR Code menggunakan aplikasi **Google Authenticator** (atau aplikasi autentikator TOTP sejenis) di ponsel Anda.
+   - Masukkan **kode 6 digit** yang tampil di aplikasi autentikator lalu konfirmasi. Setelah berhasil, status berubah menjadi **Aktif**.
+2. **Aksi yang Dilindungi *Step-Up* TOTP**:
+   - Saat TOTP aktif pada akun Anda, sistem akan menampilkan jendela verifikasi **Kode Google Authenticator (6 digit)** sebelum mengeksekusi aksi sensitif di Manajemen User:
+     - **Tambah User Baru**
+     - **Edit Data / Jabatan User**
+     - **Reset Sandi User**
+   - Setelah satu kali terverifikasi, sesi *step-up* tetap berlaku selama **10 menit**, sehingga Anda tidak perlu memasukkan kode ulang saat melakukan beberapa aksi beruntun dalam rentang waktu tersebut.
+   - Apabila TOTP **belum diaktifkan**, mekanisme *fallback* berupa konfirmasi kata sandi **Super Admin Utama** tetap berlaku saat menambah atau mempromosikan akun `SUPER_ADMIN`.
+3. **Batas Percobaan & Pemulihan**:
+   - Apabila kode 6 digit salah dimasukkan **5 kali berturut-turut**, verifikasi TOTP akan terkunci sementara selama **15 menit**.
+   - Jika perangkat ponsel hilang atau rusak, administrator server dapat mereset TOTP akun tersebut melalui CLI `pnpm run reset:totp -- <email_super_admin>` (lihat `docs/DEPLOYMENT.md` Bagian 8.4).
+
 > **Proteksi Keamanan Akun Super Admin**:
 > 1. Akun **Super Admin Utama** tidak dapat diturunkan jabatannya, dinonaktifkan, maupun dihapus oleh siapa pun.
 > 2. Setiap akun `SUPER_ADMIN` tidak dapat mengubah jabatan, menonaktifkan, atau menghapus akunnya sendiri yang sedang digunakan.
 > 3. Pada tampilan **Super Admin 2**, seluruh tombol aksi (**Edit**, **Reset Sandi**, **Nonaktifkan/Aktifkan**, dan **Hapus**) pada baris akun `SUPER_ADMIN` lain otomatis dinonaktifkan dengan keterangan *"Hanya dapat dikelola oleh Super Admin Utama"*.
+
+---
+
+## 7. Fitur Aksesibilitas Portal Publik: Pembaca Suara (*Text-to-Speech*)
+
+Untuk mendukung aksesibilitas bagi pengunjung (termasuk penyandang disabilitas netra maupun pengguna yang ingin mendengarkan konten portal), halaman publik dilengkapi fitur **Pembaca Suara** berbasis *Web Speech API* bawaan browser:
+
+1. **Panel Kontrol Mengambang (*Pembaca Suara*)**:
+   - Terletak di **pojok kiri bawah** seluruh halaman publik. Klik tombol ikon pengeras suara untuk membuka panel **Pembaca Suara**.
+   - **Mode Suara**: Sakelar utama untuk mengaktifkan atau menonaktifkan pembacaan suara. Preferensi ini tersimpan antar halaman saat pengunjung berpindah rute.
+   - **Baca saat Kursor Diarahkan (*Hover*)**: Opsi agar teks menu, kartu, atau judul tertentu dibacakan otomatis saat kursor diarahkan ke elemen tersebut.
+   - **Kecepatan Bicara**: Tersedia 3 pilihan kecepatan — **Lambat** (`0.85x`), **Normal** (`1x`), dan **Cepat** (`1.25x`).
+   - **Tombol Berhenti**: Menghentikan pembacaan suara yang sedang berlangsung kapan saja.
+2. **Tombol "Dengarkan Artikel" pada Berita & Pengumuman**:
+   - Pada halaman detail **Berita** (`/berita/[slug]`) dan **Pengumuman** (`/pengumuman/[slug]`), tersedia tombol **Dengarkan Artikel** untuk membacakan judul beserta seluruh isi artikel secara berurutan.
+   - Selama artikel dibacakan, tombol berubah menjadi kontrol **Jeda / Lanjutkan** dan **Berhenti**.
+3. **Catatan Kompatibilitas Browser**:
+   - Fitur menggunakan mesin suara (*SpeechSynthesis*) bawaan sistem operasi/peramban pengunjung (memprioritaskan suara bahasa Indonesia `id-ID` bila tersedia). Apabila browser tidak mendukung, panel akan menampilkan keterangan bahwa pembaca suara bawaan belum didukung.

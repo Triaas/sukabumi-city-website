@@ -17,7 +17,8 @@ Portal Resmi Pemerintah Kota Sukabumi merupakan aplikasi web *full-stack* berbas
 | **Styling & Komponen** | Tailwind CSS `^4.3.5`, `@base-ui/react ^1.9.0`, `lucide-react ^1.79.0`, `swiper ^14.4.0` | Desain responsif dan komponen interaktif |
 | **Rich Text Editor** | TipTap `^3.35.0` (`starter-kit`, `image`, `link`, `table`, `underline`, `placeholder`) | Editor artikel berita, pengumuman, dan profil kota |
 | **Database** | PostgreSQL (`pg ^8.23.1`) | Koneksi *pooling* maksimal 10 koneksi per proses (`lib/db/pool.ts`) |
-| **Keamanan & Autentikasi** | `bcryptjs ^3.0.3` (12 *salt rounds*), `sanitize-html ^2.18.2`, sesi token SHA-256 (`sukabumi_session`) | *Rate limiting* login/ubah sandi in-memory (5 percobaan / 15 menit) |
+| **Keamanan & Autentikasi** | `bcryptjs ^3.0.3` (12 *salt rounds*), `sanitize-html ^2.18.2`, `otpauth ^9.6.0`, `qrcode ^1.5.4`, `nodemailer ^10.6.4`, sesi token SHA-256 (`sukabumi_session`) | *Rate limiting* in-memory (5 percobaan / 15 menit untuk login, ubah sandi, setup TOTP, dan reset sandi), verifikasi *step-up* TOTP terenkripsi AES-256-GCM, serta reset sandi mandiri via email SMTP |
+| **Dokumen PDF & Aksesibilitas** | `pdfjs-dist ^6.5.438`, Web Speech API (*Text-to-Speech*) | Pratinjau dokumen PDF Transparansi & pembaca suara bawaan di portal publik |
 | **Analitik** | Google Analytics 4 Data API (`@google-analytics/data ^7.3.0`), `@vercel/analytics 1.6.1` | Statistik pengunjung & berita populer di Dashboard Admin |
 | **Pengujian E2E** | Playwright (`@playwright/test ^1.65.1`) | Pengujian otomatis alur autentikasi, RBAC, dan CMS |
 
@@ -41,7 +42,7 @@ Pastikan server VPS/Linux produksi maupun mesin pengembangan memenuhi spesifikas
 | Perangkat Lunak | Versi Disarankan | Catatan Teknis |
 | :--- | :--- | :--- |
 | **Sistem Operasi Server** | Ubuntu Server 22.04 LTS / 24.04 LTS (Linux 64-bit) | Sistem berkas Linux bersifat *case-sensitive* terhadap nama berkas/gambar |
-| **Node.js** | **Node.js 22 LTS** (minimal `>= 22.6.0`) atau **Node.js 24 LTS** | **Wajib** mendukung flag `--experimental-strip-types` dan `registerHooks` (`node:module`) yang digunakan oleh skrip `seed:users` dan `reset:superadmin` |
+| **Node.js** | **Node.js 22 LTS** (minimal `>= 22.6.0`) atau **Node.js 24 LTS** | **Wajib** mendukung flag `--experimental-strip-types` dan `registerHooks` (`node:module`) yang digunakan oleh skrip `seed:users`, `reset:superadmin`, dan `reset:totp` |
 | **Package Manager** | **pnpm** (v9 / v10 LTS) | Aktifkan melalui `corepack enable && corepack prepare pnpm@latest --activate` |
 | **Database** | **PostgreSQL 14 / 15 / 16** | Mendukung tipe `JSONB`, `TIMESTAMPTZ`, dan `ENUM` |
 | **Web Server / Reverse Proxy** | **Nginx** + **Certbot** (Let's Encrypt / Sertifikat SSL resmi Pemkot) | Wajib HTTPS di produksi agar cookie sesi `Secure` dan HSTS berfungsi |
@@ -78,12 +79,21 @@ cp .env.example .env.local
 | `DB_PASSWORD` | Wajib* | `ganti_dengan_sandi_db_kuat` | Kata sandi pengguna PostgreSQL (*wajib* jika memakai mode `DB_*`). |
 | `DB_NAME` | Opsional* | `db_smi_temp` | Nama database PostgreSQL. Default: `db_smi_temp`. |
 | `PASSWORD_EXPIRY_DAYS` | Opsional | `30` | Masa berlaku kata sandi akun admin/reporter dalam satuan hari sebelum pengguna diwajibkan mengganti sandi. Default: `30`. |
+| `TOTP_ENCRYPTION_KEY` | Wajib (TOTP) | `64_karakter_hex_acak` | Kunci enkripsi **AES-256-GCM** (64 karakter hex / 32 byte acak) untuk menyimpan *secret* Google Authenticator (TOTP). Buat dengan: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. |
+| `APP_URL` | Disarankan (Prod) | `https://sukabumikota.go.id` | URL publik aplikasi untuk menyusun tautan reset kata sandi email (`/reset-sandi?token=...`). Default lokal: `http://localhost:3000`. |
+| `SMTP_HOST` | Opsional** | `mail.sukabumikota.go.id` | Host server SMTP instansi untuk mengirim email reset kata sandi mandiri. |
+| `SMTP_PORT` | Opsional** | `587` | Port server SMTP (`587` untuk STARTTLS atau `465` untuk SSL/TLS). Default: `587`. |
+| `SMTP_SECURE` | Opsional** | `false` | Set `true` jika memakai port `465` (*implicit TLS*), atau `false` untuk port `587` (STARTTLS). |
+| `SMTP_USER` | Opsional** | `noreply@sukabumikota.go.id` | Alamat email / username akun pengirim SMTP. |
+| `SMTP_PASS` | Opsional** | `ganti_dengan_sandi_smtp` | Kata sandi SMTP atau *App Password*. |
+| `SMTP_FROM` | Opsional** | `"Portal Kota Sukabumi <noreply@sukabumikota.go.id>"` | Identitas pengirim yang tampil di kotak masuk penerima email reset sandi. |
 | `GA_PROPERTY_ID` | Opsional | `123456789` | ID Properti Google Analytics 4 (angka saja). Biarkan kosong untuk mode data *fallback*. |
 | `GA_CLIENT_EMAIL` | Opsional | `ga-reader@project-id.iam.gserviceaccount.com` | Email *Service Account* GCP yang memiliki akses *Viewer* di GA4. |
 | `GA_PRIVATE_KEY` | Opsional | `"-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"` | Kunci privat *Service Account* GCP (karakter baris baru ditulis sebagai `\n` dalam satu baris tanda kutip ganda). |
 | `NODE_ENV` | Otomatis | `production` | Diatur otomatis oleh `next build`/`next start` atau PM2. Mengaktifkan HSTS dan cookie sesi `Secure`. |
 
-*\*Pilih salah satu metode koneksi database: isi `DATABASE_URL` **atau** lengkapi rangkaian `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, dan `DB_NAME`.*
+*\*Pilih salah satu metode koneksi database: isi `DATABASE_URL` **atau** lengkapi rangkaian `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, dan `DB_NAME`.*  
+*\*\*Variabel `SMTP_*` bersifat opsional saat pengembangan lokal (jika kosong pada mode development, tautan reset sandi otomatis dicetak ke terminal server). Untuk produksi, isi seluruh variabel `SMTP_*` dan `APP_URL` agar fitur **Lupa Kata Sandi** mengirim email asli.*
 
 ### 3.3. Perilaku SSL Database Otomatis (`lib/db/pool.ts`)
 Aplikasi menentukan penggunaan SSL PostgreSQL secara otomatis berdasarkan host tujuan:
@@ -100,7 +110,7 @@ Aplikasi menentukan penggunaan SSL PostgreSQL secara otomatis berdasarkan host t
 Berdasarkan audit langsung terhadap kueri SQL pada kode aplikasi (`app/` dan `lib/`) dibandingkan dengan berkas di folder `migrations/`, terdapat **tiga kelompok tabel** yang perlu dipahami tim IT sebelum menjalankan migrasi:
 
 1. **Tabel yang sudah tercakup dalam berkas migrasi `.sql` (`migrations/` & `scripts/migrations.sql`)**:
-   - `public.categories`, `public.berita` (termasuk tipe enum `"NewsStatus"`), `public.berita_categories`, `public.profile_pages`, `public.users`, `public.sessions`, `public.password_histories`, dan `public.pengumuman`.
+   - `public.categories`, `public.berita` (termasuk tipe enum `"NewsStatus"`), `public.berita_categories`, `public.profile_pages`, `public.users`, `public.sessions`, `public.password_histories`, `public.password_reset_tokens`, dan `public.pengumuman`.
 2. **Tabel yang belum memiliki berkas `.sql` di `migrations/`, namun dibuat otomatis (*auto-create*) oleh kode aplikasi / skrip seed**:
    - `public.site_settings` — dibuat otomatis saat menjalankan `lib/site-settings/seed.ts`.
    - `public.event_banners` — dibuat otomatis oleh fungsi `ensureEventBannersTable()` di `lib/banner/actions.ts`.
@@ -130,27 +140,34 @@ psql "$DATABASE_URL" -f migrations/001_create_berita_table.sql
 # 2. Tambah kolom visibilitas draf (was_published, author_role) pada public.berita
 psql "$DATABASE_URL" -f migrations/002_add_berita_visibility_flags.sql
 
-# 3. Buat indeks optimasi publik dan tabel relasi banyak-ke-banyak public.berita_categories
-psql "$DATABASE_URL" -f scripts/migrations.sql
-
-# 4. Buat tabel CMS 7 halaman detail Profil Kota (public.profile_pages)
+# 3. Buat tabel CMS 7 halaman detail Profil Kota (public.profile_pages)
 psql "$DATABASE_URL" -f migrations/003_create_profile_pages_table.sql
 
-# 5. Jalankan migrasi 004 (users, sessions, password_histories, kolom berita.author_id),
-#    seeding 3 akun awal (SUPER_ADMIN, ADMIN_BERITA, REPORTER),
+# 4. Jalankan migrasi 004 (users, sessions, password_histories, berita.author_id),
+#    007 (users.is_primary & indeks Super Admin Utama), 010 (password_reset_tokens),
+#    seeding 3 akun awal (SUPER_ADMIN Utama, ADMIN_BERITA, REPORTER),
 #    sekaligus migrasi 005 (backfill author_id arsip berita)
 pnpm run seed:users
 
-# 6. Buat tabel modul Pengumuman publik & CMS (public.pengumuman) beserta indeksnya
+# 5. Buat tabel modul Pengumuman publik & CMS (public.pengumuman) beserta indeksnya
 psql "$DATABASE_URL" -f migrations/006_create_pengumuman_table.sql
+
+# 6. Terapkan migrasi tambahan & optimasi: indeks publik berita, public.berita_categories,
+#    kolom foto profil (users.avatar_url), serta kolom Google Authenticator (TOTP) pada users & sessions
+psql "$DATABASE_URL" -f scripts/migrations.sql
+psql "$DATABASE_URL" -f migrations/009_add_totp_step_up.sql
 
 # 7. Buat tabel public.site_settings dan isi konfigurasi bawaan beranda/header/footer
 node --experimental-strip-types lib/site-settings/seed.ts
+
+# 8. (Khusus upgrade dari database lama) Ganti section 'welcome' menjadi 'popup' di public.site_settings
+psql "$DATABASE_URL" -f migrations/008_replace_welcome_with_popup_setting.sql
 ```
 
 > **Catatan**:
 > - Jika menggunakan variabel terpisah (`DB_HOST`, `DB_USER`, `DB_NAME`) alih-alih `DATABASE_URL`, ganti `psql "$DATABASE_URL"` dengan `psql -h localhost -U smi_app -d db_smi_prod`.
 > - Skrip `pnpm run seed:users` bersifat *idempotent*: aman dijalankan ulang karena tidak menimpa akun yang sudah ada kecuali dijalankan dengan argumen `--reset`.
+> - Pastikan langkah 4 (`pnpm run seed:users`) dijalankan **sebelum** `scripts/migrations.sql`, karena `scripts/migrations.sql` turut menambahkan kolom `avatar_url` dan TOTP pada tabel `public.users` & `public.sessions`.
 
 ---
 
@@ -171,14 +188,15 @@ Aplikasi akan aktif di `http://localhost:3000`. Panel login CMS dapat diakses me
 | `pnpm dev` | Menjalankan server pengembangan Next.js (`next dev`) |
 | `pnpm build` | Membangun bundel produksi beserta validasi TypeScript (`next build`) |
 | `pnpm start` | Menjalankan server produksi Next.js (`next start`) |
-| `pnpm run seed:users` | Menjalankan migrasi `004` & `005` serta membuat akun awal RBAC |
+| `pnpm run seed:users` | Menjalankan migrasi `004`, `007`, `010`, & `005` serta membuat akun awal RBAC |
 | `pnpm run reset:superadmin -- <email> <sandi_baru>` | Pemulihan darurat sandi akun `SUPER_ADMIN` melalui CLI server |
+| `pnpm run reset:totp -- <email_super_admin>` | Pemulihan darurat menonaktifkan Google Authenticator (TOTP) akun `SUPER_ADMIN` dan mencabut seluruh sesinya |
 | `pnpm run test:e2e` | Menjalankan seluruh rangkaian pengujian E2E Playwright secara *headless* |
 | `pnpm run test:e2e:ui` | Menjalankan pengujian E2E Playwright dengan antarmuka interaktif (`--ui`) |
 
 ### 5.3. Menjalankan Pengujian E2E (Playwright)
 
-Pengujian otomatis berada di direktori `e2e/` (`auth.setup.ts`, `auth-rbac-users.spec.ts`, `pengaturan-beranda.spec.ts`, `profil-pages.spec.ts`) dengan konfigurasi di `playwright.config.ts` (`workers: 1`, `baseURL: http://localhost:3000`).
+Pengujian otomatis berada di direktori `e2e/` (`auth.setup.ts`, `auth-rbac-users.spec.ts`, `berita-autosave.spec.ts`, `password-reset.spec.ts`, `pengaturan-beranda.spec.ts`, `profil-pages.spec.ts`, `revisi-fitur-terbaru.spec.ts`) dengan konfigurasi di `playwright.config.ts` (`workers: 1`, `baseURL: http://localhost:3000`).
 
 ```bash
 # Instal browser Chromium Playwright (cukup sekali pada mesin baru)
@@ -308,14 +326,15 @@ Aplikasi memvalidasi tipe MIME serta *magic bytes* berkas dan menyimpannya ke di
 | `public/uploads/pengumuman/thumbnails/` | Thumbnail Pengumuman | JPG, PNG, WebP | **5 MB** |
 | `public/uploads/pengumuman/lampiran/` | Lampiran PDF Pengumuman | PDF (`%PDF-`) | **10 MB** |
 | `public/uploads/transparansi/` | Dokumen PDF Transparansi | PDF (`%PDF-`) | **25 MB** |
-| `public/uploads/site/` | Aset Pengaturan Situs (logo, hero, dll.) | JPG, PNG, WebP | **5 MB** |
+| `public/uploads/site/` | Aset Pengaturan Situs (logo, hero, pop-up, dll.) | JPG, PNG, WebP | **5 MB** |
 | `public/uploads/profile/` | Aset Gambar Halaman Profil Kota | JPG, PNG, WebP | **5 MB** |
+| `public/uploads/avatars/` | Foto Profil (Avatar) Akun Pengguna | JPG, PNG, WebP | **5 MB** |
 
 Pastikan seluruh direktori tersedia dan dapat ditulisi oleh *user* Linux yang menjalankan PM2/Node.js (contoh: `www-data` atau user deploy khusus seperti `deploy`):
 
 ```bash
 # Buat seluruh subdirektori upload yang diperlukan
-mkdir -p /var/www/sukabumi-city-website/public/uploads/{berita,banner,pengumuman/thumbnails,pengumuman/lampiran,transparansi,site,profile}
+mkdir -p /var/www/sukabumi-city-website/public/uploads/{berita,banner,pengumuman/thumbnails,pengumuman/lampiran,transparansi,site,profile,avatars}
 
 # Atur kepemilikan dan izin tulis untuk user yang menjalankan proses PM2
 sudo chown -R deploy:deploy /var/www/sukabumi-city-website/public/uploads
@@ -370,6 +389,8 @@ Dashboard Admin menampilkan grafik pengunjung (7 hari, 30 hari, 1 tahun) dan 5 b
 - [ ] **Ganti seluruh kata sandi akun bawaan** hasil `pnpm run seed:users` (daftar akun awal terdapat pada konstanta `INITIAL_ACCOUNTS` di `scripts/seed-users.ts`). Kata sandi baru wajib minimal 8 karakter (maksimal 72 karakter) dengan kombinasi huruf dan angka, serta tidak boleh mengulang kata sandi yang pernah digunakan (`public.password_histories`).
 - [ ] **Buat minimal 2 akun `SUPER_ADMIN` aktif** milik pejabat/administrator berbeda melalui menu **Manajemen Pengguna** di panel admin sebagai cadangan operasional (*business continuity*).
 - [ ] **Verifikasi masa berlaku sandi (`PASSWORD_EXPIRY_DAYS`)** sesuai kebijakan keamanan informasi Diskominfo (bawaan: 30 hari).
+- [ ] **Tetapkan `TOTP_ENCRYPTION_KEY`** (64 karakter hex acak) di `.env.local` dan aktifkan **Google Authenticator (TOTP)** pada setiap akun `SUPER_ADMIN` melalui halaman `/admin/profil`.
+- [ ] **Konfigurasi `APP_URL` dan variabel `SMTP_*`** di `.env.local` apabila fitur reset kata sandi mandiri via email (`/lupa-sandi`) diaktifkan untuk operator.
 - [ ] **Verifikasi akses HTTPS & pengalihan HTTP -> HTTPS** berjalan sempurna dan cookie `sukabumi_session` memiliki flag `HttpOnly`, `Secure`, dan `SameSite=Lax`.
 - [ ] **Amankan izin berkas `.env.local`** (`chmod 600 .env.local`) dan pastikan berkas tidak dapat diakses publik.
 
@@ -415,6 +436,20 @@ pnpm run reset:superadmin -- <email_superadmin> <sandi_sementara_baru>
 2. Memvalidasi kekuatan sandi sementara (minimal 8 karakter, kombinasi huruf dan angka, tidak pernah digunakan sebelumnya).
 3. Mengaktifkan kembali status akun (`is_active = TRUE`), memaksa penggantian sandi pada login berikutnya (`must_change_password = TRUE`), mencatat hash baru ke `public.password_histories`, dan mencabut seluruh sesi aktif lama di `public.sessions`.
 
+### 8.4. Pemulihan Darurat Google Authenticator Super Admin (`reset:totp`)
+
+Apabila perangkat ponsel yang menyimpan aplikasi Google Authenticator milik seorang `SUPER_ADMIN` hilang, rusak, atau tidak dapat diakses lagi, administrator server dengan akses SSH dapat menonaktifkan TOTP akun tersebut secara langsung:
+
+```bash
+cd /var/www/sukabumi-city-website
+pnpm run reset:totp -- <email_super_admin>
+```
+
+**Perilaku keamanan skrip `scripts/reset-totp.ts`**:
+1. Hanya mengizinkan reset untuk akun dengan peran `SUPER_ADMIN`.
+2. Menghapus *secret* terenkripsi (`totp_secret_encrypted = NULL`), menonaktifkan status TOTP (`totp_enabled = FALSE`), dan mereset penghitung kegagalan/penguncian (`totp_failed_attempts = 0`, `totp_locked_until = NULL`).
+3. Mencabut seluruh sesi login aktif akun tersebut pada `public.sessions` sehingga pengguna harus masuk ulang dan dapat mendaftarkan ulang Google Authenticator pada perangkat barunya di `/admin/profil`.
+
 ---
 
 ## 9. Troubleshooting Umum
@@ -427,4 +462,6 @@ pnpm run reset:superadmin -- <email_superadmin> <sandi_sementara_baru>
 | **Unggah gambar atau PDF gagal (`EACCES: permission denied` atau HTTP `413 Request Entity Too Large`)** | User PM2 tidak memiliki izin tulis ke `public/uploads/`, atau batas unggahan Nginx masih default (`1M`). | Jalankan `chown -R <user_pm2> public/uploads && chmod -R 755 public/uploads`, serta pastikan `client_max_body_size 26M;` sudah diterapkan pada konfigurasi Nginx lalu `systemctl reload nginx`. |
 | **Login ditolak dengan pesan *"Terlalu banyak percobaan gagal..."*** | *Rate limiter* aktif setelah 5 percobaan gagal dalam jendela waktu 15 menit untuk kombinasi IP + email. | Tunggu 15 menit hingga jendela *rate limit* berakhir, atau jika mendesak (misalnya konfigurasi header proxy baru diperbaiki), lakukan `pm2 restart portal-sukabumi` dan pastikan Nginx meneruskan `X-Forwarded-For` serta `X-Real-IP`. |
 | **Error `relation "public.pengumuman" does not exist`** | Migrasi tabel pengumuman belum dijalankan pada database target. | Jalankan `psql "$DATABASE_URL" -f migrations/006_create_pengumuman_table.sql` dari direktori root proyek. |
-| **Skrip `pnpm run seed:users` / `reset:superadmin` gagal dengan error flag `--experimental-strip-types`** | Versi Node.js di server masih di bawah `22.6.0` (misalnya Node 18 atau 20). | Mutakhirkan runtime server ke **Node.js 22 LTS** atau **Node.js 24 LTS**. |
+| **Gagal mengaktifkan atau memverifikasi TOTP dengan error `TOTP_ENCRYPTION_KEY wajib diisi dengan 64 karakter hex`** | Variabel `TOTP_ENCRYPTION_KEY` belum diisi atau panjangnya bukan 64 karakter heksadesimal (32 byte). | Buat kunci acak dengan `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`, simpan ke `.env.local`, lalu jalankan `pm2 restart portal-sukabumi`. |
+| **Email reset kata sandi (`/lupa-sandi`) tidak masuk ke kotak masuk pengguna** | Variabel `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, atau `APP_URL` belum dikonfigurasi, atau port SMTP diblokir firewall VPS. | Periksa seluruh konfigurasi `SMTP_*` dan `APP_URL` di `.env.local`, pastikan port `587`/`465` diizinkan keluar dari server, lalu periksa log PM2 (`pm2 logs portal-sukabumi`). Pada mode development lokal tanpa SMTP, tautan reset dicetak di terminal server. |
+| **Skrip `pnpm run seed:users` / `reset:superadmin` / `reset:totp` gagal dengan error flag `--experimental-strip-types`** | Versi Node.js di server masih di bawah `22.6.0` (misalnya Node 18 atau 20). | Mutakhirkan runtime server ke **Node.js 22 LTS** atau **Node.js 24 LTS**. |
