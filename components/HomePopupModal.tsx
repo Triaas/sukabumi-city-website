@@ -118,7 +118,7 @@ export default function HomePopupModal({
         setImageFailed(true)
         setIsOpen(false)
       }}
-      className="block max-h-[78dvh] sm:max-h-[82dvh] max-w-full w-auto h-auto rounded-xl object-contain"
+      className="block max-h-[69dvh] sm:max-h-[74dvh] max-w-full w-auto h-auto rounded-xl object-contain"
     />
   )
 
@@ -132,7 +132,7 @@ export default function HomePopupModal({
       }}
       className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-slate-950/65 backdrop-blur-[2px] p-5 sm:p-6"
     >
-      <div className="relative w-fit min-w-[min(240px,100%)] max-w-[min(92vw,760px)] rounded-2xl bg-white p-2 sm:p-3 shadow-2xl motion-safe:animate-[fade-in-up_0.2s_ease-out]">
+      <div className="relative w-fit min-w-[min(214px,100%)] max-w-[min(82vw,678px)] rounded-2xl bg-white p-2 sm:p-3 shadow-2xl motion-safe:animate-[fade-in-up_0.2s_ease-out]">
         <button
           ref={closeButtonRef}
           type="button"

@@ -713,7 +713,9 @@ export default function UsersClient({
             setStepUpValidUntil(null);
             setStepUpError(null);
             setStepUpPrompt({
-              label: `Ubah jabatan ${editingUser.name} menjadi Super Admin`,
+              label: isPromotingToSuperAdmin
+                ? `Ubah jabatan ${editingUser.name} menjadi Super Admin`
+                : `Perbarui data akun ${editingUser.name}`,
               run: (code) => executeUpdateUser(code),
             });
           }
@@ -771,10 +773,12 @@ export default function UsersClient({
       return;
     }
 
-    if (isPromotingToSuperAdmin && currentUserTotpEnabled && !isStepUpActive) {
+    if (currentUserTotpEnabled && !isStepUpActive) {
       setStepUpError(null);
       setStepUpPrompt({
-        label: `Ubah jabatan ${editingUser.name} menjadi Super Admin`,
+        label: isPromotingToSuperAdmin
+          ? `Ubah jabatan ${editingUser.name} menjadi Super Admin`
+          : `Perbarui data akun ${editingUser.name}`,
         run: (code) => executeUpdateUser(code),
       });
       return;
@@ -1031,7 +1035,7 @@ export default function UsersClient({
               className="mt-0.5 shrink-0 text-amber-800"
             />
             <p className="leading-relaxed">
-              Google Authenticator belum aktif pada akun Super Admin Anda. Aktifkan untuk mengamankan pembuatan akun, reset kata sandi, dan promosi Super Admin.
+              Google Authenticator belum aktif pada akun Super Admin Anda. Aktifkan untuk mengamankan pembuatan akun, edit data pengguna, dan reset kata sandi.
             </p>
           </div>
           <Link

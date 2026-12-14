@@ -454,18 +454,15 @@ export async function updateUserAction(input: {
       }
     }
 
-    let stepUpValidUntil: string | undefined;
-    if (isPromotingToSuperAdmin) {
-      const stepUp = await verifySensitiveStepUp(currentUser, {
-        totpCode: input.totpCode,
-        adminPassword: input.adminPassword,
-        requirePrimaryPasswordFallback: true,
-      });
-      if (!stepUp.valid) {
-        return { success: false, code: stepUp.code, error: stepUp.error };
-      }
-      stepUpValidUntil = stepUp.stepUpValidUntil;
+    const stepUp = await verifySensitiveStepUp(currentUser, {
+      totpCode: input.totpCode,
+      adminPassword: input.adminPassword,
+      requirePrimaryPasswordFallback: isPromotingToSuperAdmin,
+    });
+    if (!stepUp.valid) {
+      return { success: false, code: stepUp.code, error: stepUp.error };
     }
+    const stepUpValidUntil = stepUp.stepUpValidUntil;
 
     const duplicateEmail = await pool.query<{ id: number }>(
       `SELECT id

@@ -16,6 +16,7 @@ import {
 import { requireRole } from '@/lib/auth'
 import { getAdminNewsList, getAvailableCategories } from '@/lib/db'
 import {
+    getRoleLabel,
     getStatusLabel,
     STATUS_COLORS,
     type BeritaAdminRow,
@@ -383,7 +384,7 @@ export default async function AdminBeritaPage({ searchParams }: AdminBeritaPageP
                                                 </div>
                                             </td>
 
-                                            {/* PENULIS / REPORTER (Hanya Avatar & Nama Dinamis) */}
+                                            {/* PENULIS / REPORTER (Avatar, Nama, & Peran) */}
                                             <td className="py-4 px-4 text-left">
                                                 <div className="flex items-center gap-2.5">
                                                     {row.author_avatar_url ? (
@@ -403,6 +404,11 @@ export default async function AdminBeritaPage({ searchParams }: AdminBeritaPageP
                                                         <p className="font-bold text-[#172135] text-xs truncate">
                                                             {row.author_name}
                                                         </p>
+                                                        {row.author_role && (
+                                                            <p className="text-[11px] text-[#566276] mt-0.5 truncate">
+                                                                {getRoleLabel(row.author_role)}
+                                                            </p>
+                                                        )}
                                                     </div>
                                                 </div>
                                             </td>

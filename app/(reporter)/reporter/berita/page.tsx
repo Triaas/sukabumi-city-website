@@ -327,16 +327,26 @@ export default async function ReporterBeritaPage({
                                             {/* AKSI */}
                                             <td className="py-4 px-4 text-center whitespace-nowrap">
                                                 <div className="flex items-center justify-center gap-1.5">
-                                                    {/* 1. Mata (Preview): Aktif HANYA jika status BUKAN 'PUBLISHED' */}
+                                                    {/* 1. Unsubmit (Tarik Naskah): HANYA muncul di kiri jika status === 'SUBMITTED' */}
+                                                    {isSubmitted && (
+                                                        <UnsubmitNewsButton
+                                                            id={row.id}
+                                                            title={row.title}
+                                                            mode="UNSUBMIT"
+                                                        />
+                                                    )}
+
+                                                    {/* 2. Mata (Preview): Aktif HANYA jika status BUKAN 'PUBLISHED' */}
                                                     {!isPublished ? (
                                                         <Link
                                                             href={`/berita/${row.slug}?preview=true`}
                                                             target="_blank"
                                                             rel="noopener noreferrer"
                                                             title="Pratinjau Naskah"
+                                                            aria-label="Pratinjau Naskah"
                                                             className="w-7 h-7 rounded-lg border border-slate-200 bg-white flex items-center justify-center hover:bg-green-50/50 hover:border-[#159447]/40 text-slate-500 hover:text-[#159447] transition-colors"
                                                         >
-                                                            <Eye size={14} />
+                                                            <Eye size={14} aria-hidden="true" />
                                                         </Link>
                                                     ) : (
                                                         <div
@@ -346,49 +356,45 @@ export default async function ReporterBeritaPage({
                                                             <button
                                                                 type="button"
                                                                 disabled
+                                                                aria-label="Pratinjau Naskah tidak tersedia"
                                                                 className="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 text-slate-300 opacity-60 flex items-center justify-center cursor-not-allowed pointer-events-none"
                                                             >
-                                                                <Eye size={14} />
+                                                                <Eye size={14} aria-hidden="true" />
                                                             </button>
                                                         </div>
                                                     )}
 
-                                                    {/* 2. Pena (Edit): Aktif HANYA jika status === 'DRAFT' */}
+                                                    {/* 3. Pena (Edit): Aktif jika status === 'DRAFT'; disembunyikan saat status === 'SUBMITTED' */}
                                                     {isDraft ? (
                                                         <Link
                                                             href={`/reporter/berita/tambah?ref=${row.uuid}`}
                                                             title="Edit Draf"
+                                                            aria-label="Edit Draf"
                                                             className="w-7 h-7 rounded-lg border border-slate-200 bg-white flex items-center justify-center text-slate-500 hover:text-slate-700 hover:border-slate-300 hover:bg-slate-50 transition-colors"
                                                         >
-                                                            <Pencil size={14} />
+                                                            <Pencil size={14} aria-hidden="true" />
                                                         </Link>
                                                     ) : (
-                                                        <button
-                                                            type="button"
-                                                            disabled
-                                                            title="Hanya naskah berstatus Draf yang dapat diedit"
-                                                            className="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 text-slate-300 opacity-60 flex items-center justify-center cursor-not-allowed"
-                                                        >
-                                                            <Pencil size={14} />
-                                                        </button>
+                                                        !isSubmitted && (
+                                                            <button
+                                                                type="button"
+                                                                disabled
+                                                                title="Hanya naskah berstatus Draf yang dapat diedit"
+                                                                aria-label="Edit Draf tidak tersedia"
+                                                                className="w-7 h-7 rounded-lg border border-slate-200 bg-slate-50 text-slate-300 opacity-60 flex items-center justify-center cursor-not-allowed"
+                                                            >
+                                                                <Pencil size={14} aria-hidden="true" />
+                                                            </button>
+                                                        )
                                                     )}
 
-                                                    {/* 3. Tong Sampah (Hapus): Aktif HANYA jika status === 'DRAFT' */}
+                                                    {/* 4. Tong Sampah (Hapus): Aktif HANYA jika status === 'DRAFT' */}
                                                     <DeleteNewsButton
                                                         id={row.id}
                                                         title={row.title}
                                                         disabled={!isDraft}
                                                         disabledTitle="Hanya naskah berstatus Draf yang dapat dihapus"
                                                     />
-
-                                                    {/* 4. Unsubmit (Tarik Naskah): HANYA muncul jika status === 'SUBMITTED' */}
-                                                    {isSubmitted && (
-                                                        <UnsubmitNewsButton
-                                                            id={row.id}
-                                                            title={row.title}
-                                                            mode="UNSUBMIT"
-                                                        />
-                                                    )}
                                                 </div>
                                             </td>
                                         </tr>

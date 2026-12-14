@@ -235,8 +235,8 @@ export const DEFAULT_OPD_SETTINGS: OpdSettings = {
             {
               id: '5',
               image: '/images/LOGO-DPRD-KOTA-SUKABUMI.png',
-              title: 'Portal DPRD',
-              subtitle: 'DPRD Kota Sukabumi',
+              title: 'DPRD',
+              subtitle: 'Portal DPRD Kota Sukabumi',
               href: 'https://dprd.sukabumikota.go.id/',
             },
             {

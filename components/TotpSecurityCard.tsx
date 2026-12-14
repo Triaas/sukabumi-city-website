@@ -191,8 +191,8 @@ export default function TotpSecurityCard({
             </div>
             <p className="mt-0.5 text-xs text-[#566276] leading-relaxed">
               {totpEnabled
-                ? 'Melindungi buat akun baru, reset kata sandi, dan ubah role ke Super Admin (jeda sesi 10 menit).'
-                : 'Amankan aksi buat akun baru, reset kata sandi, dan ubah role ke Super Admin dengan kode 6 digit dari HP.'}
+                ? 'Melindungi buat akun baru, edit data pengguna, dan reset kata sandi (jeda sesi 10 menit).'
+                : 'Amankan aksi buat akun baru, edit data pengguna, dan reset kata sandi dengan kode 6 digit dari HP.'}
             </p>
           </div>
         </div>

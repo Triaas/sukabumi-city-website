@@ -80,9 +80,10 @@ export default function UnsubmitNewsButton({
                 type="button"
                 onClick={() => setIsOpen(true)}
                 title={buttonTooltip}
+                aria-label={buttonTooltip}
                 className="w-7 h-7 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100 hover:border-amber-300 flex items-center justify-center transition-colors cursor-pointer"
             >
-                <Undo2 size={14} />
+                <Undo2 size={14} aria-hidden="true" />
             </button>
 
             {isOpen && (

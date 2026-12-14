@@ -19,6 +19,20 @@ export function getStatusLabel(status: NewsStatus, role?: UserRole): string {
   }
 }
 
+const ROLE_LABELS: Record<UserRole, string> = {
+  SUPER_ADMIN: 'Super Admin',
+  ADMIN_BERITA: 'Admin Berita',
+  REPORTER: 'Reporter',
+};
+
+/**
+ * Mengembalikan label peran penulis dalam format yang mudah dibaca.
+ */
+export function getRoleLabel(role?: UserRole): string {
+  if (!role) return '';
+  return ROLE_LABELS[role] ?? role;
+}
+
 /**
  * Pemetaan kelas warna badge Tailwind CSS sesuai status berita.
  */
