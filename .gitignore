@@ -36,3 +36,10 @@ public/wp-content/uploads/
 /test-results/
 /playwright/.cache/
 /playwright/.auth/
+
+# Local AI agent configs & internal dev notes
+/.agents/
+/AGENTS.md
+/CLAUDE.md
+/skills-lock.json
+/spek_fitur_admin.md
