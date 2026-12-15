@@ -1,11 +1,51 @@
-import fs from 'fs';
-import path from 'path';
+import fs from 'node:fs';
+import { registerHooks } from 'node:module';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Pool } from 'pg';
-import { DEFAULT_SITE_SETTINGS } from './defaults';
 import type { SiteSectionKey } from './types';
 
-function loadEnvLocal(): void {
-  const envPath = path.join(process.cwd(), '.env.local');
+function resolveTsCandidate(basePath: string): string | null {
+  const candidates = [
+    basePath,
+    `${basePath}.ts`,
+    `${basePath}.js`,
+    path.join(basePath, 'index.ts'),
+    path.join(basePath, 'index.js'),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate) && fs.statSync(candidate).isFile()) {
+      return pathToFileURL(candidate).href;
+    }
+  }
+  return null;
+}
+
+// Node --experimental-strip-types membutuhkan resolver eksplisit untuk import tanpa ekstensi .ts.
+registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (specifier.startsWith('@/')) {
+      const resolved = resolveTsCandidate(
+        path.join(process.cwd(), specifier.slice(2))
+      );
+      if (resolved) return nextResolve(resolved, context);
+    }
+
+    if (
+      (specifier.startsWith('./') || specifier.startsWith('../')) &&
+      context.parentURL?.startsWith('file:')
+    ) {
+      const parentDir = path.dirname(fileURLToPath(context.parentURL));
+      const resolved = resolveTsCandidate(path.resolve(parentDir, specifier));
+      if (resolved) return nextResolve(resolved, context);
+    }
+
+    return nextResolve(specifier, context);
+  },
+});
+
+function loadEnvFile(filename: string): void {
+  const envPath = path.join(process.cwd(), filename);
   if (!fs.existsSync(envPath)) return;
   const content = fs.readFileSync(envPath, 'utf-8');
   for (const line of content.split(/\r?\n/)) {
@@ -25,6 +65,11 @@ function loadEnvLocal(): void {
       process.env[key] = val;
     }
   }
+}
+
+function loadEnvConfig(): void {
+  loadEnvFile('.env.local');
+  loadEnvFile('.env');
 }
 
 const LOCAL_DB_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
@@ -69,7 +114,17 @@ function createPgPool(): Pool {
 }
 
 async function runMigrationAndSeed(): Promise<void> {
-  loadEnvLocal();
+  loadEnvConfig();
+
+  const { DEFAULT_SITE_SETTINGS } = await import('./defaults');
+
+  if (process.argv.includes('--check')) {
+    const keys = Object.keys(DEFAULT_SITE_SETTINGS);
+    console.log(
+      `[CHECK OK] Konfigurasi default site_settings siap (${keys.join(', ')}).`
+    );
+    return;
+  }
 
   const pool = createPgPool();
 

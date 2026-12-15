@@ -187,11 +187,15 @@ function formatNiceMax(maxValue: number): number {
 
 function buildSeries(
   points: VisitorChartPoint[],
-  divisorDays: number,
-  fallbackSeries: VisitorChartSeries
+  divisorDays: number
 ): VisitorChartSeries {
-  if (points.length < 2) {
-    return fallbackSeries;
+  if (points.length === 0) {
+    return {
+      total: '0',
+      avg: '0 / hari',
+      max: 100,
+      points: [],
+    };
   }
 
   const totalNum = points.reduce((sum, pt) => sum + pt.visitors, 0);
@@ -377,15 +381,11 @@ export async function getDashboardAnalytics(): Promise<DashboardAnalyticsData> {
       isConfigured: true,
       monthlyVisitors,
       chartData: {
-        '7d': buildSeries(points7d, 7, fallback.chartData['7d']),
-        '30d': buildSeries(
-          compressDailyPointsToBuckets(rawPoints30d, 7),
-          30,
-          fallback.chartData['30d']
-        ),
-        '1y': buildSeries(points1y, 365, fallback.chartData['1y']),
+        '7d': buildSeries(points7d, 7),
+        '30d': buildSeries(compressDailyPointsToBuckets(rawPoints30d, 7), 30),
+        '1y': buildSeries(points1y, 365),
       },
-      popularNews: popularNews.length > 0 ? popularNews : fallback.popularNews,
+      popularNews,
     };
   } catch (error) {
     console.error('[GA4] Gagal mengambil data analitik, menggunakan fallback:', error);

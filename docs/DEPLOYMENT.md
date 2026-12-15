@@ -19,7 +19,7 @@ Portal Resmi Pemerintah Kota Sukabumi merupakan aplikasi web *full-stack* berbas
 | **Database** | PostgreSQL (`pg ^8.23.1`) | Koneksi *pooling* maksimal 10 koneksi per proses (`lib/db/pool.ts`) |
 | **Keamanan & Autentikasi** | `bcryptjs ^3.0.3` (12 *salt rounds*), `sanitize-html ^2.18.2`, `otpauth ^9.6.0`, `qrcode ^1.5.4`, `nodemailer ^10.6.4`, sesi token SHA-256 (`sukabumi_session`) | *Rate limiting* in-memory (5 percobaan / 15 menit untuk login, ubah sandi, setup TOTP, dan reset sandi), verifikasi *step-up* TOTP terenkripsi AES-256-GCM, serta reset sandi mandiri via email SMTP |
 | **Dokumen PDF & Aksesibilitas** | `pdfjs-dist ^6.5.438`, Web Speech API (*Text-to-Speech*) | Pratinjau dokumen PDF Transparansi & pembaca suara bawaan di portal publik |
-| **Analitik** | Google Analytics 4 Data API (`@google-analytics/data ^7.3.0`), `@vercel/analytics 1.6.1` | Statistik pengunjung & berita populer di Dashboard Admin |
+| **Analitik** | Google Analytics 4 Data API (`@google-analytics/data ^7.3.0`) & tag `gtag.js` opsional | Statistik pengunjung & berita populer di Dashboard Admin (disertai penanda mode simulasi bila belum terhubung) |
 | **Pengujian E2E** | Playwright (`@playwright/test ^1.65.1`) | Pengujian otomatis alur autentikasi, RBAC, dan CMS |
 
 ### Catatan Konfigurasi Aplikasi Penting (`next.config.mjs` & `proxy.ts`)
@@ -33,6 +33,8 @@ Portal Resmi Pemerintah Kota Sukabumi merupakan aplikasi web *full-stack* berbas
   - Memetakan 3 gerbang login acak per peran (`LOGIN_PATH_SUPER_ADMIN`, `LOGIN_PATH_ADMIN_BERITA`, `LOGIN_PATH_REPORTER`) beserta rute lupa kata sandinya (`/<slug>/lupa-sandi`) secara internal melalui rewrite terpercaya.
   - Memblokir akses langsung ke `/login`, `/lupa-sandi`, `/portal-gate/*`, serta rute terproteksi `/admin/:path*`, `/reporter/:path*`, dan `/ganti-sandi-wajib/:path*` tanpa cookie sesi `sukabumi_session` dengan respons HTTP `404`.
   - Memblokir akses langsung (HTTP `404`) terhadap ekstensi berkas sensitif (`.log`, `.php`, `.json`, `.dat`, `.mmdb`, `.htaccess`, `.sql`, `.txt`) di dalam direktori arsip lama `/wp-content/uploads/:path*`.
+- **Halaman 404 Terpadu Mandiri (`app/not-found.tsx` & `components/NotFoundView.tsx`)**:
+  - Seluruh respons `404` (baik rute publik tidak ditemukan, detail berita/pengumuman/slug tidak ada, maupun blokir gerbang/rute terproteksi dari `proxy.ts`) dirender menggunakan satu tampilan 404 mandiri terpadu tanpa navbar maupun footer publik.
 
 ---
 
@@ -43,7 +45,7 @@ Pastikan server VPS/Linux produksi maupun mesin pengembangan memenuhi spesifikas
 | Perangkat Lunak | Versi Disarankan | Catatan Teknis |
 | :--- | :--- | :--- |
 | **Sistem Operasi Server** | Ubuntu Server 22.04 LTS / 24.04 LTS (Linux 64-bit) | Sistem berkas Linux bersifat *case-sensitive* terhadap nama berkas/gambar |
-| **Node.js** | **Node.js 22 LTS** (minimal `>= 22.6.0`) atau **Node.js 24 LTS** | **Wajib** mendukung flag `--experimental-strip-types` dan `registerHooks` (`node:module`) yang digunakan oleh skrip `seed:users`, `reset:superadmin`, dan `reset:totp` |
+| **Node.js** | **Node.js 22 LTS** (minimal `>= 22.15.0`) atau **Node.js 24 LTS** | **Wajib** mendukung flag `--experimental-strip-types` dan `registerHooks` (`node:module`, tersedia sejak Node 22.15.0) yang digunakan oleh skrip `seed:users`, `seed:settings`, `reset:superadmin`, dan `reset:totp` |
 | **Package Manager** | **pnpm** (v9 / v10 LTS) | Aktifkan melalui `corepack enable && corepack prepare pnpm@latest --activate` |
 | **Database** | **PostgreSQL 14 / 15 / 16** | Mendukung tipe `JSONB`, `TIMESTAMPTZ`, dan `ENUM` |
 | **Web Server / Reverse Proxy** | **Nginx** + **Certbot** (Let's Encrypt / Sertifikat SSL resmi Pemkot) | Wajib HTTPS di produksi agar cookie sesi `Secure` dan HSTS berfungsi |
@@ -81,23 +83,25 @@ cp .env.example .env.local
 | `DB_NAME` | Opsional* | `db_smi_temp` | Nama database PostgreSQL. Default: `db_smi_temp`. |
 | `PASSWORD_EXPIRY_DAYS` | Opsional | `30` | Masa berlaku kata sandi akun admin/reporter dalam satuan hari sebelum pengguna diwajibkan mengganti sandi. Default: `30`. |
 | `TOTP_ENCRYPTION_KEY` | Wajib (TOTP) | `64_karakter_hex_acak` | Kunci enkripsi **AES-256-GCM** (64 karakter hex / 32 byte acak) untuk menyimpan *secret* Google Authenticator (TOTP). Buat dengan: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. |
-| `LOGIN_PATH_SUPER_ADMIN` | Disarankan (Prod) | `8d7cgsvjfz` | Slug URL gerbang masuk acak khusus peran `SUPER_ADMIN` (1 segmen, 4-64 karakter huruf kecil/angka/`-`/`_`, unik dan tidak menabrak rute sistem). |
-| `LOGIN_PATH_ADMIN_BERITA` | Disarankan (Prod) | `gx7wpbn4jj` | Slug URL gerbang masuk acak khusus peran `ADMIN_BERITA` (unik dari peran lain). |
-| `LOGIN_PATH_REPORTER` | Disarankan (Prod) | `mgfafuchez` | Slug URL gerbang masuk acak khusus peran `REPORTER` (unik dari peran lain). |
-| `APP_URL` | Disarankan (Prod) | `https://sukabumikota.go.id` | URL publik aplikasi untuk menyusun tautan reset kata sandi email (`/reset-sandi?token=...`). Default lokal: `http://localhost:3000`. |
+| `LOGIN_PATH_SUPER_ADMIN` | Disarankan (Prod) | `isi_slug_acak_super_admin` | Slug URL gerbang masuk acak khusus peran `SUPER_ADMIN` (1 segmen, 4-64 karakter huruf kecil/angka/`-`/`_`, unik dan tidak menabrak rute sistem). |
+| `LOGIN_PATH_ADMIN_BERITA` | Disarankan (Prod) | `isi_slug_acak_admin_berita` | Slug URL gerbang masuk acak khusus peran `ADMIN_BERITA` (unik dari peran lain). |
+| `LOGIN_PATH_REPORTER` | Disarankan (Prod) | `isi_slug_acak_reporter` | Slug URL gerbang masuk acak khusus peran `REPORTER` (unik dari peran lain). |
+| `APP_URL` | **Wajib (Prod)** | `https://sukabumikota.go.id` | URL publik resmi aplikasi untuk menyusun tautan reset kata sandi email (`/reset-sandi?token=...`), `robots.txt`, `sitemap.xml`, dan OpenGraph. Wajib diisi di produksi guna mencegah *Host Header Poisoning*. Default lokal: `http://localhost:3000`. |
 | `SMTP_HOST` | Opsional** | `mail.sukabumikota.go.id` | Host server SMTP instansi untuk mengirim email reset kata sandi mandiri. |
 | `SMTP_PORT` | Opsional** | `587` | Port server SMTP (`587` untuk STARTTLS atau `465` untuk SSL/TLS). Default: `587`. |
 | `SMTP_SECURE` | Opsional** | `false` | Set `true` jika memakai port `465` (*implicit TLS*), atau `false` untuk port `587` (STARTTLS). |
 | `SMTP_USER` | Opsional** | `noreply@sukabumikota.go.id` | Alamat email / username akun pengirim SMTP. |
 | `SMTP_PASS` | Opsional** | `ganti_dengan_sandi_smtp` | Kata sandi SMTP atau *App Password*. |
 | `SMTP_FROM` | Opsional** | `"Portal Kota Sukabumi <noreply@sukabumikota.go.id>"` | Identitas pengirim yang tampil di kotak masuk penerima email reset sandi. |
-| `GA_PROPERTY_ID` | Opsional | `123456789` | ID Properti Google Analytics 4 (angka saja). Biarkan kosong untuk mode data *fallback*. |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | Opsional | `G-XXXXXXXXXX` | *Measurement ID* GA4 untuk memasang skrip pelacakan `gtag.js` di portal publik (perlu `pnpm build` ulang setelah diubah). |
+| `GA_PROPERTY_ID` | Opsional | `123456789` | ID Properti Google Analytics 4 (angka saja). Biarkan kosong untuk mode data simulasi. |
 | `GA_CLIENT_EMAIL` | Opsional | `ga-reader@project-id.iam.gserviceaccount.com` | Email *Service Account* GCP yang memiliki akses *Viewer* di GA4. |
 | `GA_PRIVATE_KEY` | Opsional | `"-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"` | Kunci privat *Service Account* GCP (karakter baris baru ditulis sebagai `\n` dalam satu baris tanda kutip ganda). |
 | `NODE_ENV` | Otomatis | `production` | Diatur otomatis oleh `next build`/`next start` atau PM2. Mengaktifkan HSTS dan cookie sesi `Secure`. |
 
 *\*Pilih salah satu metode koneksi database: isi `DATABASE_URL` **atau** lengkapi rangkaian `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, dan `DB_NAME`.*  
-*\*\*Variabel `SMTP_*` bersifat opsional saat pengembangan lokal (jika kosong pada mode development, tautan reset sandi otomatis dicetak ke terminal server). Untuk produksi, isi seluruh variabel `SMTP_*` dan `APP_URL` agar fitur **Lupa Kata Sandi** mengirim email asli.*
+*\*\*Variabel `SMTP_*` bersifat opsional saat pengembangan lokal (jika kosong pada mode development, tautan reset sandi otomatis dicetak ke terminal server). Untuk produksi, isi seluruh variabel `SMTP_*` dan `APP_URL` agar fitur **Lupa Kata Sandi** mengirim email asli.*  
+*> **Tip Membuat 3 Slug Gerbang Login Acak (`LOGIN_PATH_*`)**: Jalankan `node -e "const c=require('crypto');const a='abcdefghjkmnpqrstuvwxyz23456789';const g=()=>Array.from(c.randomBytes(10),b=>a[b%a.length]).join('');console.log({SUPER_ADMIN:g(),ADMIN_BERITA:g(),REPORTER:g()})"`. Apabila variabel kosong, tidak valid, atau duplikat, sistem otomatis memakai slug bawaan (`p8k3x9m2`, `v4n7r2w6`, `t6b2h8y5`) dan mencatat peringatan `[auth/gateways]` di log server.*
 
 ### 3.3. Perilaku SSL Database Otomatis (`lib/db/pool.ts`)
 Aplikasi menentukan penggunaan SSL PostgreSQL secara otomatis berdasarkan host tujuan:
@@ -157,12 +161,13 @@ pnpm run seed:users
 psql "$DATABASE_URL" -f migrations/006_create_pengumuman_table.sql
 
 # 6. Terapkan migrasi tambahan & optimasi: indeks publik berita, public.berita_categories,
-#    kolom foto profil (users.avatar_url), serta kolom Google Authenticator (TOTP) pada users & sessions
+#    kolom foto profil (users.avatar_url), kolom Google Authenticator (TOTP), dan kolom uuid public.berita
 psql "$DATABASE_URL" -f scripts/migrations.sql
 psql "$DATABASE_URL" -f migrations/009_add_totp_step_up.sql
+psql "$DATABASE_URL" -f migrations/011_add_berita_uuid.sql
 
 # 7. Buat tabel public.site_settings dan isi konfigurasi bawaan beranda/header/footer
-node --experimental-strip-types lib/site-settings/seed.ts
+pnpm run seed:settings
 
 # 8. (Khusus upgrade dari database lama) Ganti section 'welcome' menjadi 'popup' di public.site_settings
 psql "$DATABASE_URL" -f migrations/008_replace_welcome_with_popup_setting.sql
@@ -193,6 +198,7 @@ Aplikasi akan aktif di `http://localhost:3000`. Panel login CMS diakses melalui 
 | `pnpm build` | Membangun bundel produksi beserta validasi TypeScript (`next build`) |
 | `pnpm start` | Menjalankan server produksi Next.js (`next start`) |
 | `pnpm run seed:users` | Menjalankan migrasi `004`, `007`, `010`, & `005` serta membuat akun awal RBAC |
+| `pnpm run seed:settings` | Membuat tabel `public.site_settings` dan mengisi konfigurasi bawaan beranda/header/footer |
 | `pnpm run reset:superadmin -- <email> <sandi_baru>` | Pemulihan darurat sandi akun `SUPER_ADMIN` melalui CLI server |
 | `pnpm run reset:totp -- <email_super_admin>` | Pemulihan darurat menonaktifkan Google Authenticator (TOTP) akun `SUPER_ADMIN` dan mencabut seluruh sesinya |
 | `pnpm run test:e2e` | Menjalankan seluruh rangkaian pengujian E2E Playwright secara *headless* |
@@ -200,7 +206,7 @@ Aplikasi akan aktif di `http://localhost:3000`. Panel login CMS diakses melalui 
 
 ### 5.3. Menjalankan Pengujian E2E (Playwright)
 
-Pengujian otomatis berada di direktori `e2e/` (`auth.setup.ts`, `auth-rbac-users.spec.ts`, `berita-autosave.spec.ts`, `password-reset.spec.ts`, `pengaturan-beranda.spec.ts`, `profil-pages.spec.ts`, `revisi-fitur-terbaru.spec.ts`) dengan konfigurasi di `playwright.config.ts` (`workers: 1`, `baseURL: http://localhost:3000`).
+Pengujian otomatis berada di direktori `e2e/` (`auth.setup.ts`, `auth-rbac-users.spec.ts`, `berita-autosave.spec.ts`, `password-reset.spec.ts`, `pengaturan-beranda.spec.ts`, `profil-pages.spec.ts`, `revisi-fitur-terbaru.spec.ts`, `totp-authenticator.spec.ts`, beserta helper `e2e/helpers/auth-gateways.ts`) dengan konfigurasi di `playwright.config.ts` (`workers: 1`, `baseURL: http://localhost:3000`).
 
 ```bash
 # Instal browser Chromium Playwright (cukup sekali pada mesin baru)
@@ -296,8 +302,11 @@ server {
         proxy_http_version 1.1;
 
         proxy_set_header Host              $host;
+        proxy_set_header X-Forwarded-Host  $host;
         proxy_set_header X-Real-IP         $remote_addr;
-        proxy_set_header X-Forwarded-For   $proxy_add_x_forwarded_for;
+        # Untuk VPS langsung ke internet (tanpa CDN di depan Nginx), timpa X-Forwarded-For dengan $remote_addr agar tidak dapat dipalsukan klien.
+        # Jika berada di belakang Cloudflare/CDN tepercaya, aktifkan real_ip_header di Nginx terlebih dahulu.
+        proxy_set_header X-Forwarded-For   $remote_addr;
         proxy_set_header X-Forwarded-Proto $scheme;
         proxy_set_header Upgrade           $http_upgrade;
         proxy_set_header Connection        "upgrade";
@@ -316,8 +325,8 @@ sudo nginx -t
 sudo systemctl reload nginx
 ```
 
-> **Mengapa Header `X-Forwarded-For` dan `X-Real-IP` Wajib Ada?**  
-> Modul `lib/security/rate-limit.ts` membaca IP asli pengunjung dari header `x-forwarded-for` (hop pertama) lalu `x-real-ip`. Tanpa kedua header ini, seluruh permintaan akan terbaca sebagai `127.0.0.1`, sehingga satu pengguna yang salah sandi 5 kali dapat memblokir akses login bagi seluruh admin lain.
+> **Mengapa Header `X-Real-IP` dan `X-Forwarded-For` Wajib Ditimpa Nginx?**  
+> Modul `lib/security/rate-limit.ts` memprioritaskan `x-real-ip` lalu hop paling kanan dari `x-forwarded-for`. Mengatur keduanya ke `$remote_addr` di Nginx memastikan klien tidak bisa memalsukan header IP untuk melewati *rate limit*, sekaligus mencegah seluruh pengunjung terbaca sebagai `127.0.0.1`.
 
 ### 6.3. Penyimpanan Berkas Upload Lokal & Pengaturan Izin Folder
 
@@ -360,7 +369,7 @@ sudo chmod -R 755 /var/www/sukabumi-city-website/public/uploads
 
 ## 7. Panduan Aktivasi Google Analytics 4 (GA4) Data API
 
-Dashboard Admin menampilkan grafik pengunjung (7 hari, 30 hari, 1 tahun) dan 5 berita terpopuler melalui `lib/analytics/ga4.ts`. Apabila 3 variabel `GA_*` belum diisi (atau masih berisi nilai *placeholder* dari `.env.example`), dashboard otomatis menampilkan data *fallback* tanpa error. Aktivasi analitik asli **tidak memerlukan perubahan kode** — cukup lengkapi langkah berikut:
+Dashboard Admin menampilkan grafik pengunjung (7 hari, 30 hari, 1 tahun) dan 5 berita terpopuler melalui `lib/analytics/ga4.ts`, sementara portal publik mengirim hit kunjungan ke GA4 melalui tag `gtag.js` saat `NEXT_PUBLIC_GA_MEASUREMENT_ID` diisi. Apabila kredensial `GA_*` belum diisi (atau masih berisi nilai *placeholder* dari `.env.example`), dashboard otomatis menampilkan data simulasi disertai spanduk pemberitahuan kuning. Aktivasi analitik asli **tidak memerlukan perubahan kode** — cukup lengkapi langkah berikut:
 
 1. **Siapkan Proyek & Aktifkan API di Google Cloud Console**:
    - Buka Google Cloud Console menggunakan akun resmi instansi.
@@ -374,16 +383,18 @@ Dashboard Admin menampilkan grafik pengunjung (7 hari, 30 hari, 1 tahun) dan 5 b
    - Buka dashboard **Google Analytics 4** untuk properti portal `sukabumikota.go.id`.
    - Masuk ke **Admin (ikon roda gigi) > Property Access Management**.
    - Klik tombol **+** (*Add users*), masukkan alamat `client_email` dari berkas JSON *Service Account*, dan pilih peran **Viewer** (*Pengamat*).
-   - Catat **Property ID** (hanya angka, bukan Measurement ID `G-XXXX`) melalui menu **Admin > Property Details**.
-4. **Isi 3 Variabel Lingkungan di `.env.local`**:
+   - Catat **Property ID** (hanya angka, bukan Measurement ID) melalui menu **Admin > Property Details**, dan catat **Measurement ID** (format `G-XXXXXXXXXX`) melalui menu **Admin > Data Streams > Web**.
+4. **Isi 4 Variabel Lingkungan di `.env.local`**:
+   - `NEXT_PUBLIC_GA_MEASUREMENT_ID`: Measurement ID (`G-XXXXXXXXXX`) agar portal publik mengirim data kunjungan ke GA4.
    - `GA_PROPERTY_ID`: angka Property ID dari langkah 3.
    - `GA_CLIENT_EMAIL`: nilai `client_email` dari berkas JSON.
    - `GA_PRIVATE_KEY`: nilai `private_key` dari berkas JSON (pertahankan `\n` di dalam tanda kutip ganda `"..."`).
-5. **Muat Ulang Aplikasi**:
+5. **Build Ulang & Muat Ulang Aplikasi**:
    ```bash
+   pnpm build
    pm2 restart portal-sukabumi
    ```
-   Buka `/admin` untuk memverifikasi bahwa data pengunjung dan berita populer telah menampilkan angka aktual dari GA4.
+   *(Build ulang diperlukan agar variabel `NEXT_PUBLIC_GA_MEASUREMENT_ID` tertanam pada bundel frontend.)* Buka `/admin` untuk memverifikasi bahwa spanduk data simulasi hilang dan statistik menampilkan data aktual dari GA4.
 
 ---
 
@@ -469,4 +480,5 @@ pnpm run reset:totp -- <email_super_admin>
 | **Error `relation "public.pengumuman" does not exist`** | Migrasi tabel pengumuman belum dijalankan pada database target. | Jalankan `psql "$DATABASE_URL" -f migrations/006_create_pengumuman_table.sql` dari direktori root proyek. |
 | **Gagal mengaktifkan atau memverifikasi TOTP dengan error `TOTP_ENCRYPTION_KEY wajib diisi dengan 64 karakter hex`** | Variabel `TOTP_ENCRYPTION_KEY` belum diisi atau panjangnya bukan 64 karakter heksadesimal (32 byte). | Buat kunci acak dengan `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`, simpan ke `.env.local`, lalu jalankan `pm2 restart portal-sukabumi`. |
 | **Email reset kata sandi (`/<slug-gerbang>/lupa-sandi`) tidak masuk ke kotak masuk pengguna** | Variabel `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, atau `APP_URL` belum dikonfigurasi, atau port SMTP diblokir firewall VPS, atau pengguna mengajukan reset melalui gerbang peran yang tidak sesuai dengan peran akunnya. | Periksa seluruh konfigurasi `SMTP_*` dan `APP_URL` di `.env.local`, pastikan pengguna membuka `/<slug-gerbang>/lupa-sandi` sesuai perannya, pastikan port `587`/`465` diizinkan keluar dari server, lalu periksa log PM2 (`pm2 logs portal-sukabumi`). Pada mode development lokal tanpa SMTP, tautan reset dicetak di terminal server. |
-| **Skrip `pnpm run seed:users` / `reset:superadmin` / `reset:totp` gagal dengan error flag `--experimental-strip-types`** | Versi Node.js di server masih di bawah `22.6.0` (misalnya Node 18 atau 20). | Mutakhirkan runtime server ke **Node.js 22 LTS** atau **Node.js 24 LTS**. |
+| **Halaman gerbang login (`/<slug>`) mengembalikan 404 padahal `LOGIN_PATH_*` sudah diisi** | Slug mengandung karakter tidak valid, panjang di luar 4–64 karakter, duplikat antar peran, atau menabrak nama rute sistem (`login`, `admin`, `reporter`, `lupa-sandi`, `berita`, dll.), sehingga aplikasi jatuh kembali ke slug bawaan. | Periksa log server untuk peringatan `[auth/gateways]`, pastikan ketiga `LOGIN_PATH_*` unik dan hanya memakai huruf kecil/angka/`-`/`_`, lalu muat ulang aplikasi (`pm2 restart portal-sukabumi`). |
+| **Skrip `pnpm run seed:users` / `seed:settings` / `reset:superadmin` / `reset:totp` gagal dengan error `--experimental-strip-types` atau `registerHooks`** | Versi Node.js di server masih di bawah `22.15.0` (misalnya Node 18, 20, atau 22 awal). | Mutakhirkan runtime server ke **Node.js 22 LTS (`>= 22.15.0`)** atau **Node.js 24 LTS**. |

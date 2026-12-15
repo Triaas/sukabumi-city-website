@@ -33,17 +33,23 @@ function normalizeClientIp(rawIp: string): string {
 export async function getClientIpFromHeaders(): Promise<string> {
   try {
     const reqHeaders = await headers();
-    const forwardedFor = reqHeaders.get('x-forwarded-for');
-    if (forwardedFor) {
-      const firstHop = forwardedFor.split(',')[0]?.trim();
-      if (firstHop) {
-        return normalizeClientIp(firstHop);
-      }
-    }
-
+    // Prioritaskan X-Real-IP yang ditimpa langsung oleh Nginx ($remote_addr) agar klien tidak dapat memalsukan IP.
     const realIp = reqHeaders.get('x-real-ip')?.trim();
     if (realIp) {
       return normalizeClientIp(realIp);
+    }
+
+    // Jika memakai X-Forwarded-For, ambil hop paling kanan yang ditambahkan reverse proxy tepercaya.
+    const forwardedFor = reqHeaders.get('x-forwarded-for');
+    if (forwardedFor) {
+      const hops = forwardedFor
+        .split(',')
+        .map((part) => part.trim())
+        .filter(Boolean);
+      const trustedHop = hops[hops.length - 1];
+      if (trustedHop) {
+        return normalizeClientIp(trustedHop);
+      }
     }
   } catch {
     // Fallback aman apabila konteks header request tidak tersedia.

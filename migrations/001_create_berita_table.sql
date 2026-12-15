@@ -26,6 +26,7 @@ $$;
 -- 3. Tabel Mandiri Berita (public.berita)
 CREATE TABLE IF NOT EXISTS public.berita (
     id SERIAL PRIMARY KEY,
+    uuid UUID NOT NULL DEFAULT gen_random_uuid() UNIQUE,
     title VARCHAR(255) NOT NULL,
     slug VARCHAR(255) NOT NULL UNIQUE,
     content TEXT NOT NULL,

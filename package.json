@@ -1,12 +1,13 @@
 {
-  "name": "my-project",
-  "version": "0.1.0",
+  "name": "portal-kota-sukabumi",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "seed:users": "node --experimental-strip-types scripts/seed-users.ts",
+    "seed:settings": "node --experimental-strip-types lib/site-settings/seed.ts",
     "reset:superadmin": "node --experimental-strip-types scripts/reset-superadmin.ts",
     "reset:totp": "node --experimental-strip-types scripts/reset-totp.ts",
     "test:e2e": "playwright test",

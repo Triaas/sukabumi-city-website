@@ -45,7 +45,7 @@ Aplikasi web portal informasi publik dan Sistem Manajemen Konten (CMS) internal 
 ├── app/          # Rute Next.js App Router: halaman publik (public), panel CMS (admin & reporter), autentikasi, dan endpoint API
 ├── components/   # Komponen antarmuka reusable (UI dasar, editor teks TipTap, filter berita, galeri, modal)
 ├── lib/          # Logika bisnis, koneksi pool PostgreSQL, autentikasi, otorisasi RBAC, sanitasi, analitik GA4, dan server actions
-├── migrations/   # Berkas migrasi skema database SQL berurutan (001 s.d. 006)
+├── migrations/   # Berkas migrasi skema database SQL berurutan (001 s.d. 011)
 ├── scripts/      # Skrip CLI operasional (seeding akun awal, pemulihan darurat Super Admin, dan migrasi pendukung)
 ├── e2e/          # Pengujian end-to-end otomatis menggunakan Playwright untuk autentikasi, RBAC, dan modul CMS
 ├── docs/         # Dokumentasi teknis dan operasional (Deployment, Skema Database & ERD, Buku Panduan Pengguna)
@@ -57,7 +57,7 @@ Aplikasi web portal informasi publik dan Sistem Manajemen Konten (CMS) internal 
 ## Panduan Mulai Cepat (Quick Start — Localhost)
 
 ### Prasyarat
-- **Node.js** `>= 22.6.0` (disarankan **Node.js 22 LTS** atau **24 LTS**)
+- **Node.js** `>= 22.15.0` (disarankan **Node.js 22 LTS** atau **24 LTS**)
 - **pnpm** (v9 / v10)
 - **PostgreSQL** (14 / 15 / 16)
 
@@ -81,7 +81,7 @@ Aplikasi web portal informasi publik dan Sistem Manajemen Konten (CMS) internal 
    ```bash
    pnpm dev
    ```
-   Akses halaman publik di `http://localhost:3000` dan halaman masuk panel CMS di `http://localhost:3000/login`.
+   Akses halaman publik di `http://localhost:3000` dan panel masuk CMS melalui masing-masing URL gerbang peran sesuai variabel `LOGIN_PATH_SUPER_ADMIN`, `LOGIN_PATH_ADMIN_BERITA`, dan `LOGIN_PATH_REPORTER` di `.env.local` (rute `/login` sengaja mengembalikan HTTP `404`).
 
 ---
 
@@ -93,7 +93,9 @@ Aplikasi web portal informasi publik dan Sistem Manajemen Konten (CMS) internal 
 | `pnpm build` | Melakukan kompilasi dan build aplikasi untuk lingkungan produksi |
 | `pnpm start` | Menjalankan server produksi Next.js dari hasil build |
 | `pnpm run seed:users` | Menyiapkan tabel autentikasi, *backfill* data berita warisan, dan membuat akun awal RBAC |
-| `pnpm run reset:superadmin` | Pemulihan darurat akses akun `SUPER_ADMIN` melalui terminal server (CLI) |
+| `pnpm run seed:settings` | Membuat tabel `public.site_settings` dan mengisi konfigurasi bawaan beranda/header/footer |
+| `pnpm run reset:superadmin` | Pemulihan darurat kata sandi akun `SUPER_ADMIN` melalui terminal server (CLI) |
+| `pnpm run reset:totp` | Pemulihan darurat menonaktifkan Google Authenticator (TOTP) akun `SUPER_ADMIN` melalui CLI |
 | `pnpm run test:e2e` | Menjalankan seluruh rangkaian pengujian *end-to-end* Playwright |
 | `pnpm run test:e2e:ui` | Menjalankan pengujian Playwright dalam mode antarmuka interaktif (UI) |
 
@@ -107,7 +109,7 @@ Seluruh rincian instalasi server, arsitektur basis data, dan panduan penggunaan 
 | :--- | :--- |
 | [Panduan Instalasi & Deployment](docs/DEPLOYMENT.md) | Prasyarat server VPS, konfigurasi `.env`, urutan migrasi, Nginx/PM2, aktivasi GA4, *backup*, dan pemulihan darurat |
 | [Dokumentasi Skema Database & ERD](docs/DATABASE.md) | Arsitektur database, diagram ERD Mermaid, kamus data, indeks, dan catatan arsip warisan |
-| [Buku Panduan Pengguna (User Manual)](docs/USER_MANUAL.md) | Panduan operasional harian CMS untuk peran `REPORTER`, `ADMIN_BERITA`, dan kerangka `SUPER_ADMIN` |
+| [Buku Panduan Pengguna (User Manual)](docs/USER_MANUAL.md) | Panduan operasional harian CMS lengkap untuk peran `REPORTER`, `ADMIN_BERITA`, dan `SUPER_ADMIN` |
 
 ---
 

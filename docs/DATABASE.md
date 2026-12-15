@@ -19,7 +19,7 @@ Aplikasi Portal Resmi Pemerintah Kota Sukabumi menggunakan **PostgreSQL** (skema
 
 | Kelompok | Daftar Tabel | Sumber Definisi |
 | :--- | :--- | :--- |
-| **1. Tabel Inti (Migrasi SQL Resmi)** | `users`, `sessions`, `password_histories`, `password_reset_tokens`, `categories`, `berita`, `berita_categories`, `profile_pages`, `pengumuman` | `migrations/001` s.d. `010` & `scripts/migrations.sql` |
+| **1. Tabel Inti (Migrasi SQL Resmi)** | `users`, `sessions`, `password_histories`, `password_reset_tokens`, `categories`, `berita`, `berita_categories`, `profile_pages`, `pengumuman` | `migrations/001` s.d. `011` & `scripts/migrations.sql` |
 | **2. Tabel *Auto-Create* (Runtime / Seed)** | `site_settings`, `event_banners`, `transparansi` | `lib/site-settings/seed.ts`, `lib/banner/actions.ts`, `lib/transparansi/actions.ts` |
 | **3. Tabel Arsip Warisan (*Legacy WordPress*)** | `wp_posts`, `wp_postmeta`, `wp_terms`, `wp_term_taxonomy`, `wp_term_relationships` | Impor opsional dari dump arsip lama (*read-only fallback*) |
 
@@ -94,6 +94,7 @@ erDiagram
 
     berita {
         serial id PK
+        uuid uuid UK
         varchar title
         varchar slug UK
         text content
@@ -231,7 +232,7 @@ erDiagram
 
 #### 4. `public.password_reset_tokens`
 - **Sumber definisi**: `migrations/010_create_password_reset_tokens.sql`
-- **Fungsi**: Menyimpan token sekali pakai (berlaku 30 menit) untuk alur reset kata sandi mandiri melalui email (`/lupa-sandi` dan `/reset-sandi`).
+- **Fungsi**: Menyimpan token sekali pakai (berlaku 30 menit) untuk alur reset kata sandi mandiri melalui email (`/<slug-gerbang>/lupa-sandi` dan `/reset-sandi`).
 
 | Nama Kolom | Tipe Data | Constraint / Default | Keterangan |
 | :--- | :--- | :--- | :--- |
@@ -262,12 +263,13 @@ erDiagram
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL DEFAULT NOW()` | Waktu pembuatan kategori |
 
 #### 6. `public.berita`
-- **Sumber definisi**: `migrations/001_create_berita_table.sql`, `migrations/002_add_berita_visibility_flags.sql`, `migrations/004_create_users_and_sessions.sql`, `migrations/005_backfill_legacy_berita_author_id.sql`
+- **Sumber definisi**: `migrations/001_create_berita_table.sql`, `migrations/002_add_berita_visibility_flags.sql`, `migrations/004_create_users_and_sessions.sql`, `migrations/005_backfill_legacy_berita_author_id.sql`, `migrations/011_add_berita_uuid.sql`
 - **Fungsi**: Menyimpan naskah berita mandiri hasil pengelolaan CMS (terpisah dari arsip warisan WordPress).
 
 | Nama Kolom | Tipe Data | Constraint / Default | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `id` | `SERIAL` | `PRIMARY KEY` | ID unik berita |
+| `uuid` | `UUID` | `NOT NULL`, `UNIQUE`, `DEFAULT gen_random_uuid()` | Pengenal publik aman untuk tautan sunting `?ref=<uuid>` di CMS |
 | `title` | `VARCHAR(255)` | `NOT NULL` | Judul berita |
 | `slug` | `VARCHAR(255)` | `NOT NULL`, `UNIQUE` | Slug URL publik (`/berita/[slug]`) |
 | `content` | `TEXT` | `NOT NULL` | Konten HTML berita hasil sanitasi editor TipTap |
@@ -284,7 +286,7 @@ erDiagram
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL DEFAULT NOW()` | Waktu pembuatan naskah |
 | `updated_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL DEFAULT NOW()` | Waktu pembaruan terakhir |
 
-> **Catatan Operasional Kolom `uuid`**: Kueri panel admin (`lib/db/news-admin.ts`) juga memanfaatkan kolom `uuid` (`UUID`, untuk parameter tautan sunting `?ref=<uuid>`). Pastikan kolom `uuid UUID DEFAULT gen_random_uuid()` tersedia pada tabel `public.berita` apabila memulai dari basis data kosong tanpa dump awal.
+> **Catatan Migrasi Kolom `uuid`**: Untuk instalasi basis data baru, kolom `uuid` otomatis dibuat oleh `migrations/001_create_berita_table.sql`. Untuk pemutakhiran basis data lama yang belum memiliki kolom `uuid`, jalankan `migrations/011_add_berita_uuid.sql`.
 
 #### 7. `public.berita_categories`
 - **Sumber definisi**: `scripts/migrations.sql` dan *auto-create* di `lib/berita/category.ts`
@@ -384,6 +386,7 @@ Selain indeks otomatis dari `PRIMARY KEY` dan `UNIQUE` (seperti `users.email`, `
 
 | Nama Indeks | Tabel Target | Kolom Diindeks | Sumber Migrasi | Kueri / Fitur yang Dipercepat |
 | :--- | :--- | :--- | :--- | :--- |
+| `idx_berita_uuid` | `public.berita` | `(uuid)` *(UNIQUE)* | `001_create_berita_table.sql`, `011_add_berita_uuid.sql` | Pencarian cepat naskah berita berdasarkan parameter `?ref=<uuid>` di editor CMS |
 | `idx_berita_status_published_at` | `public.berita` | `(status, published_at DESC)` | `001_create_berita_table.sql` | Daftar berita publik & beranda terurut terbaru |
 | `idx_berita_public` | `public.berita` | `(status, published_at DESC)` | `scripts/migrations.sql` | Kueri rute publik (`getAllNews`, `getRelatedNews`) |
 | `idx_berita_category_id` | `public.berita` | `(category_id)` | `001_create_berita_table.sql` | Filter berita berdasarkan kategori utama |
@@ -438,5 +441,5 @@ psql -U smi_app -h localhost -d db_smi_prod -f backup_db_smi_YYYYMMDD.sql
 ```
 
 ### Rujukan Lanjutan
-- Untuk urutan eksekusi lengkap migrasi SQL (`001` s.d. `010`) dan *seeding* awal, lihat **`docs/DEPLOYMENT.md` Bagian 4**.
+- Untuk urutan eksekusi lengkap migrasi SQL (`001` s.d. `011`) dan *seeding* awal, lihat **`docs/DEPLOYMENT.md` Bagian 4**.
 - Untuk konfigurasi otomasi *cron job* backup harian (database + folder `public/uploads`) serta prosedur pemulihan darurat akun Super Admin (`reset:superadmin`) dan reset Google Authenticator (`reset:totp`), lihat **`docs/DEPLOYMENT.md` Bagian 8**.

@@ -27,7 +27,7 @@ Sistem menggunakan pengaturan hak akses berbasis peran (*Role-Based Access Contr
 | **Manajemen User (`/admin/users`)** | Tidak | Tidak | Ya (Berjenjang) | **Super Admin Utama** mengelola semua akun termasuk `SUPER_ADMIN`; **Super Admin 2** hanya mengelola `ADMIN_BERITA` dan `REPORTER` (rincian di Bab 6.6) |
 | **Edit Profil, Foto Profil, & Ubah Kata Sandi Mandiri** | Ya (`/reporter/profil` — foto profil & sandi) | Ya (`/admin/profil` — foto profil & sandi) | Ya (`/admin/profil` — nama, foto profil, sandi, & TOTP) | Nama lengkap `REPORTER` dan `ADMIN_BERITA` dikunci (hanya diubah oleh `SUPER_ADMIN`); `SUPER_ADMIN` memiliki pengaturan Google Authenticator (TOTP) |
 
-> **Catatan Cakupan Dokumen**: Panduan ini mencakup operasional umum (termasuk reset sandi mandiri via email dan konfirmasi keluar), peran **`REPORTER`** & **`ADMIN_BERITA`** (termasuk *auto-save* draf dua lapis), operasional **`SUPER_ADMIN`** untuk **Pop-up Beranda**, **Header & Footer (Tautan Terkait)**, serta **Manajemen User & Google Authenticator (TOTP)** pada **Bab 6**, ditambah fitur aksesibilitas **Pembaca Suara (*Text-to-Speech*)** portal publik pada **Bab 7**. Subbab `SUPER_ADMIN` lainnya (*Dashboard Menyeluruh*, *Pengumuman*, *Transparansi Dokumen*, *Banner Beranda*, dan tab pengaturan lainnya) ditandai *(Dalam Penyusunan)* sambil menunggu tahap finalisasi dokumentasi.
+> **Catatan Cakupan Dokumen**: Panduan ini mencakup operasional umum (termasuk reset sandi mandiri via email dan konfirmasi keluar), panduan lengkap seluruh peran **`REPORTER`**, **`ADMIN_BERITA`**, dan **`SUPER_ADMIN`** (Dashboard Menyeluruh, Pengumuman, Transparansi Dokumen, Banner Beranda, seluruh tab Pengaturan Beranda & CMS Profil Kota, serta Manajemen User & TOTP), ditambah fitur aksesibilitas **Pembaca Suara (*Text-to-Speech*)** portal publik pada **Bab 7**.
 
 ---
 
@@ -266,6 +266,7 @@ Sesuai konfigurasi hak akses sistem, peran `ADMIN_BERITA` difokuskan khusus pada
 
 | Kendala yang Dialami | Penyebab Umum | Solusi |
 | :--- | :--- | :--- |
+| **Membuka `/login`, `/admin`, atau `/reporter` sebelum masuk menampilkan halaman 404** | Demi keamanan, alamat masuk umum dinonaktifkan dan setiap peran memiliki tautan gerbang masuk acak masing-masing. | Gunakan alamat gerbang masuk khusus sesuai peran akun Anda (`https://<domain-portal>/<gerbang-peran>`) yang diberikan oleh Super Admin/Diskominfo. |
 | **Gagal masuk dengan pesan *"Terlalu banyak percobaan gagal. Silakan coba lagi dalam MM:SS."*** | Salah memasukkan email/sandi sebanyak 5 kali dalam 15 menit. | Pantau hitung mundur *real-time* hingga `00:00` lalu coba masuk kembali dengan hati-hati. Jika ingin masuk memakai akun lain, ubah isi kolom **Alamat Email** agar peringatan dan timer hilang otomatis. Jika lupa kata sandi, gunakan tautan **Lupa kata sandi?** atau hubungi Super Admin. |
 | **Tautan reset kata sandi dari email tidak bisa dipakai / kedaluwarsa** | Tautan reset hanya berlaku **30 menit** dan bersifat **sekali pakai**. | Buka kembali gerbang masuk sesuai peran akun Anda lalu klik **Lupa kata sandi?** untuk meminta tautan reset baru melalui email. |
 | **Kolom Nama Lengkap di halaman Edit Profil tidak bisa diubah** | Akun berstatus `REPORTER` atau `ADMIN_BERITA` (nama lengkap dikunci untuk konsistensi atribusi berita). | Hubungi **Super Admin** untuk memperbarui nama lengkap Anda melalui menu **Manajemen User**. |
@@ -281,45 +282,54 @@ Sesuai konfigurasi hak akses sistem, peran `ADMIN_BERITA` difokuskan khusus pada
 
 ## 6. Panduan Operasional Peran `SUPER_ADMIN`
 
-Peran `SUPER_ADMIN` memiliki akses penuh ke seluruh modul CMS portal. Bagian di bawah ini memuat panduan operasional untuk fitur yang sudah final, sedangkan subbab bertanda *(Dalam Penyusunan)* akan dilengkapi pada pembaruan berikutnya.
+Peran `SUPER_ADMIN` memiliki akses penuh ke seluruh modul CMS portal, meliputi Dashboard menyeluruh, Berita & Kategori (Bab 4), Pengumuman, Transparansi Dokumen, Banner Beranda, Pengaturan Beranda & Profil Kota, serta Manajemen User.
 
-### 6.1. Dashboard Menyeluruh *(Dalam Penyusunan)*
-*(Statistik Berita, Pengumuman, Dokumen Transparansi, & Analitik GA4)*
+### 6.1. Dashboard Menyeluruh (`/admin`)
 
-### 6.2. Manajemen Pengumuman *(Dalam Penyusunan)*
-*(Menu `/admin/pengumuman`: nomor pengumuman, thumbnail, lampiran PDF maks. 10 MB)*
+Berbeda dari `ADMIN_BERITA` yang menampilkan 3 kartu ringkasan berita, halaman **Dashboard** bagi `SUPER_ADMIN` menampilkan **6 kartu statistik menyeluruh**:
+1. **Pengunjung Bulan Ini** (30 hari terakhir dari GA4).
+2. **Berita Diterbitkan** dan **Peninjauan Berita** (naskah kiriman Reporter yang menunggu tinjauan).
+3. **Pengumuman Diterbitkan** dan **Draf Pengumuman**.
+4. **Dokumen Diterbitkan** (katalog Transparansi Dokumen).
 
-### 6.3. Manajemen Transparansi Dokumen *(Dalam Penyusunan)*
-*(Menu `/admin/transparansi`: dokumen PDF maks. 25 MB)*
+Di bawah kartu ringkasan tersedia **Grafik Statistik Kunjungan** (filter **7 Hari**, **30 Hari**, dan **1 Tahun**) serta **5 Berita Terpopuler Bulan Ini**. Apabila kredensial Google Analytics 4 belum dihubungkan di server, dashboard menampilkan spanduk pemberitahuan kuning yang menandakan bahwa angka kunjungan dan berita terpopuler masih berupa data simulasi.
 
-### 6.4. Manajemen Banner Beranda *(Dalam Penyusunan)*
-*(Menu `/admin/banner`: gambar banner maks. 5 MB, tautan, urutan, status aktif)*
+### 6.2. Manajemen Pengumuman (`/admin/pengumuman`)
+
+Menu **Pengumuman** digunakan untuk mempublikasikan surat edaran, jadwal layanan, maupun pengumuman resmi Pemkot Sukabumi:
+1. **Menambah Pengumuman**: Klik tombol **Tambah Pengumuman**, lalu isi **Judul Pengumuman**, **Nomor Pengumuman** *(opsional)*, **Isi Pengumuman** (editor teks), **Tanggal & Waktu Publikasi (WIB)**, **Thumbnail** *(opsional, JPG/PNG/WebP maks. 5 MB)*, dan **Lampiran PDF** *(wajib saat menerbitkan, format PDF maks. 10 MB)*.
+2. **Menyimpan & Menerbitkan**: Pilih status **Draf** untuk menyimpan sementara tanpa menayangkan ke publik, atau **Diterbitkan** untuk langsung menayangkan di halaman `/pengumuman`.
+3. **Pratinjau, Sunting, Turunkan Tayang, & Hapus**: Gunakan pencarian dan filter status pada tabel untuk mencari pengumuman. Setiap baris menyediakan aksi **Pratinjau** (termasuk pratinjau draf khusus `SUPER_ADMIN`), **Edit**, **Turunkan Tayang** (mengembalikan pengumuman tayang ke status *Draf*), dan **Hapus** (menghapus data beserta berkas thumbnail/PDF-nya).
+
+### 6.3. Manajemen Transparansi Dokumen (`/admin/transparansi`)
+
+Menu **Transparansi** mengelola katalog dokumen keterbukaan informasi & pengelolaan keuangan daerah yang tampil di seksi Transparansi beranda:
+1. **Menambah Dokumen**: Klik **Tambah Dokumen**, lalu lengkapi **Judul Dokumen**, **Deskripsi Program/Ringkasan**, **Tanggal Pemberlakuan** (tidak boleh melebihi tanggal hari ini WIB), dan unggah **Berkas Dokumen PDF** (format `.pdf`, ukuran maksimal **25 MB**).
+2. **Status Publikasi**: Pilih **Diterbitkan** agar dokumen langsung tampil di portal publik dan dapat dibuka melalui penampil PDF bawaan, atau **Draf** untuk menyimpannya secara internal terlebih dahulu.
+3. **Pengelolaan Tabel**: Gunakan pencarian judul, filter status, serta tombol **Pratinjau PDF**, **Edit**, **Turunkan Tayang**, dan **Hapus** pada kolom aksi.
+
+### 6.4. Manajemen Banner Beranda (`/admin/banner`)
+
+Menu **Banner** mengelola slider/carousel gambar acara dan informasi prioritas di halaman beranda:
+1. **Menambah Banner**: Klik **Tambah Banner**, isi **Judul / Deskripsi Banner**, unggah **Gambar Banner** (format JPG/PNG/WebP, maks. **5 MB**), isi **Tautan Tujuan** *(opsional, mendukung URL `https://...` atau path internal `/...`)*, atur **Urutan Tampil** (angka kecil tampil lebih dulu), dan tentukan status **Aktif** atau **Nonaktif**.
+2. **Mengatur Urutan & Status**: Urutan tampil otomatis dinormalisasi saat banner ditambah, diubah urutannya, atau dihapus. Gunakan sakelar status untuk mengaktifkan/menonaktifkan penayangan banner di beranda tanpa menghapus datanya.
 
 ### 6.5. Pengaturan Beranda & Profil Kota (`/admin/pengaturan`)
 
-Menu **Pengaturan** memuat 7 tab konfigurasi konten beranda pengunjung (**Hero Section**, **Pop-up Beranda**, **Profil Kota**, **Media & GPR**, **Daftar OPD**, **Mitra / Partner**, dan **Header & Footer**) serta akses ke CMS halaman profil kota.
-
-#### A. Tab Pop-up Beranda
-Tab **Pop-up Beranda** menggantikan seksi Sambutan lama dan digunakan untuk menampilkan jendela pop-up informasi/pengumuman visual saat pengunjung membuka beranda portal:
-1. Buka menu **Pengaturan** (`/admin/pengaturan`) lalu pilih tab **Pop-up Beranda**.
-2. Atur sakelar aktif/nonaktif untuk menentukan apakah pop-up ditampilkan di beranda.
-3. Unggah **Gambar Pop-up** (format **JPG, PNG, atau WebP**, ukuran maksimal **5 MB**).
-4. *(Opsional)* Isi **Tautan Tujuan** apabila gambar pop-up dapat diklik menuju halaman tertentu — mendukung path internal (diawali `/`, misalnya `/pengumuman`) maupun URL eksternal (`https://...`).
-5. Klik **Simpan Perubahan** untuk menerapkan ke beranda publik.
-
-#### B. Tab Header & Footer: Tautan Terkait
-Bagian **Tautan Terkait di Footer** digunakan untuk mengelola daftar tautan situs lembaga/instansi terkait yang tampil di area footer portal publik:
-1. Buka menu **Pengaturan** (`/admin/pengaturan`) lalu pilih tab **Header & Footer**.
-2. Gulir ke bagian **Tautan Terkait di Footer**. Di samping judul bagian tampil indikator kuota **`(X / 5)`** yang menunjukkan jumlah tautan aktif dibandingkan batas maksimal.
-3. Klik tombol **Tambah Tautan** untuk menambahkan baris tautan baru, lalu isi:
-   - **Nama Lembaga** dan **URL Tujuan** tautan terkait.
-   - **Logo Tautan** *(opsional)*: Anda dapat mengunggah gambar logo instansi/lembaga terkait agar tampil mendampingi tautan di footer.
-4. Untuk menghapus baris yang tidak diperlukan, klik tombol hapus pada baris tautan tersebut (kuota `(X / 5)` akan otomatis berkurang).
-5. Klik **Simpan Perubahan** agar pembaruan tampil di portal publik.
-
-> **Batas Maksimal Tautan Terkait**: Jumlah tautan terkait di footer dibatasi maksimal **5 tautan**. Saat jumlah tautan mencapai kuota **`(5 / 5)`**, tombol **Tambah Tautan** otomatis dinonaktifkan disertai keterangan batas tercapai. Hapus salah satu tautan terlebih dahulu apabila ingin menambahkan tautan baru.
-
-*(Catatan: Panduan operasional untuk tab pengaturan lainnya dan CMS Halaman Profil Kota di `/admin/pengaturan/profil/[slug]` masih dalam penyusunan.)*
+Menu **Pengaturan** menyediakan 7 tab konfigurasi halaman beranda pengunjung disertai pengaman perubahan belum tersimpan (*unsaved changes*) saat berpindah tab atau halaman:
+- **Hero Section**: Mengatur teks sambutan utama (label atas, judul kota, subjudul/slogan), daftar foto slider latar belakang (unggah JPG/PNG/WebP maks. 5 MB), serta interval pergantian slide.
+- **Pop-up Beranda**: Menggantikan seksi Sambutan lama untuk menampilkan pop-up informasi visual saat pengunjung membuka beranda:
+  1. Atur sakelar aktif/nonaktif penayangan pop-up.
+  2. Unggah **Gambar Pop-up** (JPG/PNG/WebP maks. **5 MB**) dan isi **Tautan Tujuan** *(opsional, path internal `/...` atau URL `https://...`)*.
+  3. Klik **Simpan Perubahan**.
+- **Profil Kota**: Mengatur judul seksi dan kartu profil di beranda, serta menyediakan tombol akses langsung menuju **CMS 7 Halaman Detail Profil Kota** (`/admin/pengaturan/profil/[slug]`: *Sejarah*, *Visi & Misi*, *Lambang*, *Geografi*, *Sosial Ekonomi*, *Dalam Angka*, dan *UKS*). Pada halaman editor profil, `SUPER_ADMIN` dapat memperbarui gambar hero, narasi teks, gambar pendukung, linimasa nomenklatur, galeri pimpinan daerah, makna elemen lambang, serta publikasi unggulan BPS, atau menekan **Reset ke Bawaan**.
+- **Media & GPR**: Mengatur tautan video profil YouTube resmi (otomatis dinormalisasi ke format *embed*) dan identitas/tautan widget **GPR Komdigi**.
+- **Daftar OPD**: Mengelola kategori layanan, daftar instansi/OPD, tautan situs, logo, serta sub-layanan (termasuk puskesmas/kecamatan/kelurahan).
+- **Mitra / Partner**: Mengelola daftar logo dan tautan mitra pemerintah yang berjalan di bagian bawah beranda.
+- **Header & Footer**: Mengatur logo header/footer, label instansi, moto, deskripsi footer, alamat & tautan peta, nomor telepon, email resmi, tautan media sosial, serta **Tautan Terkait di Footer**:
+  1. Pada bagian **Tautan Terkait di Footer**, indikator kuota **`(X / 5)`** menunjukkan jumlah tautan aktif dari batas maksimal **5 tautan**.
+  2. Klik **Tambah Tautan**, isi **Nama Lembaga**, **URL Tujuan**, dan **Logo Tautan** *(opsional)*. Saat kuota mencapai **`(5 / 5)`**, tombol **Tambah Tautan** otomatis dinonaktifkan hingga salah satu tautan dihapus.
+  3. Klik **Simpan Perubahan** untuk menerapkan ke portal publik (setiap tab juga menyediakan tombol **Reset ke Bawaan** jika ingin mengembalikan konfigurasi default).
 
 ### 6.6. Manajemen User & Hierarki Super Admin (`/admin/users`)
 
@@ -346,13 +356,13 @@ Untuk menjaga keamanan tata kelola akun tingkat tertinggi, sistem membagi peran 
    - Sistem akan menampilkan kotak peringatan keamanan serta kolom wajib **Konfirmasi Kata Sandi Anda (Super Admin Utama)** lengkap dengan tombol ikon mata untuk menampilkan/menyembunyikan sandi.
    - Masukkan kata sandi login Anda saat ini untuk memverifikasi identitas. Jika sandi konfirmasi kosong atau salah, pembuatan akun akan ditolak.
    - Untuk pembuatan akun **`Admin Berita`** dan **`Reporter`**, kolom konfirmasi sandi ini **tidak muncul** dan tidak diperlukan.
-4. Klik **Simpan Akun**. Setelah berhasil, dialog **Akun Baru Berhasil Dibuat** akan menampilkan ringkasan kredensial sementara beserta tombol **Salin Info Login**. Pengguna baru wajib mengganti sandi saat pertama kali masuk.
+4. Klik **Simpan Akun**. Setelah berhasil, dialog **Akun Baru Berhasil Dibuat** akan menampilkan ringkasan kredensial sementara (termasuk **Peran** dan **URL Login khusus gerbang peran** akun tersebut) beserta tombol **Salin Info Login**. Pengguna baru wajib mengganti sandi saat pertama kali masuk.
 
 #### C. Mengedit Data, Mempromosikan Jabatan, Reset Sandi, & Status Akun
 1. **Edit Data & Jabatan**: Klik **Edit** pada baris pengguna untuk memperbarui nama, email, atau jabatan.
-   - Jika jabatan pengguna lain diubah, seluruh sesi aktif pengguna tersebut otomatis dihentikan agar hak akses baru langsung berlaku saat login ulang.
+   - Jika jabatan pengguna lain diubah, seluruh sesi aktif pengguna tersebut otomatis dihentikan agar hak akses baru langsung berlaku saat login ulang (gunakan gerbang login sesuai jabatan barunya).
    - Apabila **Super Admin Utama** mempromosikan akun non-`SUPER_ADMIN` menjadi **`Super Admin`**, sistem juga mewajibkan pengisian **Konfirmasi Kata Sandi Anda (Super Admin Utama)**.
-2. **Reset Sandi**: Klik **Reset Sandi** untuk menetapkan kata sandi sementara baru (tidak boleh sama dengan riwayat sandi akun tersebut). Seluruh sesi aktif pengguna akan dicabut dan pengguna wajib mengganti sandi pada login berikutnya.
+2. **Reset Sandi**: Klik **Reset Sandi** untuk menetapkan kata sandi sementara baru (tidak boleh sama dengan riwayat sandi akun tersebut). Seluruh sesi aktif pengguna akan dicabut, dialog ringkasan menampilkan **URL Login khusus gerbang peran** beserta tombol **Salin Info Login**, dan pengguna wajib mengganti sandi pada login berikutnya.
 3. **Nonaktifkan / Aktifkan Akun**: Klik **Nonaktifkan** untuk membekukan akses login pengguna secara langsung dan mencabut seluruh sesi aktifnya, atau **Aktifkan** untuk memulihkan akses.
 4. **Hapus Akun**: Klik **Hapus** untuk menghapus akun secara permanen. Apabila akun tersebut pernah menulis berita, seluruh arsip berita tetap aman tersimpan di portal dengan nama penulis yang sudah tercatat.
 

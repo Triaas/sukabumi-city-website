@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Eye, FileText, Users, Megaphone, Clock3, FileCheck } from 'lucide-react'
+import { Eye, FileText, Users, Megaphone, Clock3, FileCheck, Info } from 'lucide-react'
 import type { AnalyticsRange, DashboardAnalyticsData } from '@/lib/analytics/ga4'
 
 export interface DashboardStatsCounts {
@@ -141,8 +141,10 @@ export default function DashboardClient({
 
   // Kalkulasi titik koordinat X & Y untuk tiap tanggal berdasarkan activeData.points
   const points = activeData.points.map((item, index) => {
-    const denom = Math.max(activeData.points.length - 1, 1)
-    const x = padLeft + (index / denom) * chartWidth
+    const x =
+      activeData.points.length <= 1
+        ? padLeft + chartWidth / 2
+        : padLeft + (index / (activeData.points.length - 1)) * chartWidth
     const y = padTop + chartHeight - (item.visitors / maxVisitors) * chartHeight
     return { ...item, x, y }
   })
@@ -160,7 +162,10 @@ export default function DashboardClient({
   }, '')
 
   // Area di bawah kurva untuk efek gradien
-  const areaPath = `${linePath} L ${points[points.length - 1].x} ${baselineY} L ${points[0].x} ${baselineY} Z`
+  const areaPath =
+    points.length >= 2
+      ? `${linePath} L ${points[points.length - 1].x} ${baselineY} L ${points[0].x} ${baselineY} Z`
+      : ''
 
   return (
     <div className="space-y-6 rounded-2xl bg-[#f8fafc]">
@@ -173,6 +178,21 @@ export default function DashboardClient({
           Ringkasan performa portal dan tugas editorial Anda hari ini.
         </p>
       </div>
+
+      {!analytics.isConfigured && (
+        <div
+          role="status"
+          className="flex items-start gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs sm:text-sm text-amber-950 leading-relaxed"
+        >
+          <Info size={18} className="mt-0.5 shrink-0 text-amber-700" aria-hidden="true" />
+          <p>
+            <strong className="font-semibold">Data Simulasi (GA4 Belum Terhubung):</strong>{' '}
+            Angka pengunjung, grafik kunjungan, dan daftar berita terpopuler saat ini menampilkan
+            data contoh. Lengkapi kredensial Google Analytics 4 pada konfigurasi server untuk
+            menampilkan statistik riil.
+          </p>
+        </div>
+      )}
 
       {/* Top Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -274,6 +294,14 @@ export default function DashboardClient({
 
           {/* Area Line Chart SVG */}
           <div className="mt-2 w-full">
+            {points.length === 0 ? (
+              <div className="flex min-h-[200px] items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-6 py-10 text-center">
+                <p className="max-w-sm text-xs sm:text-sm text-[#566276] leading-relaxed">
+                  Belum ada data kunjungan tercatat dari Google Analytics 4 untuk rentang{' '}
+                  {filterLabels[timeFilter].titleRange.toLowerCase()}.
+                </p>
+              </div>
+            ) : (
             <svg
               viewBox={`0 0 ${svgWidth} ${svgHeight}`}
               className="w-full h-auto overflow-visible select-none"
@@ -316,17 +344,19 @@ export default function DashboardClient({
               })}
 
               {/* Area Shading Hijau di bawah Garis */}
-              <path d={areaPath} fill="url(#lineChartGradient)" />
+              {areaPath && <path d={areaPath} fill="url(#lineChartGradient)" />}
 
               {/* Garis Kurva Pengunjung */}
-              <path
-                d={linePath}
-                fill="none"
-                stroke="#159447"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
+              {points.length >= 2 && (
+                <path
+                  d={linePath}
+                  fill="none"
+                  stroke="#159447"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              )}
 
               {/* Sumbu X: Label Tanggal & Hari */}
               {points.map((pt) => (
@@ -489,6 +519,7 @@ export default function DashboardClient({
                 )
               })()}
             </svg>
+            )}
           </div>
         </div>
 
@@ -502,6 +533,13 @@ export default function DashboardClient({
               5 artikel dengan tayangan tertinggi
             </p>
           </div>
+          {popularNews.length === 0 ? (
+            <div className="flex flex-1 items-center justify-center py-8 text-center">
+              <p className="text-xs sm:text-sm text-[#566276] leading-relaxed">
+                Belum ada data penayangan artikel berita dari Google Analytics 4 dalam 30 hari terakhir.
+              </p>
+            </div>
+          ) : (
           <ol className="mt-1 flex-1 flex flex-col divide-y divide-slate-100">
             {popularNews.map((news, idx) => {
               const rankBadgeClass =
@@ -523,12 +561,13 @@ export default function DashboardClient({
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold text-[#172135]">{news.title}</p>
-                    <p className="text-xs text-slate-400 tabular-nums">{news.views}</p>
+                    <p className="text-xs text-[#566276] tabular-nums">{news.views}</p>
                   </div>
                 </li>
               )
             })}
           </ol>
+          )}
         </div>
       </div>
     </div>

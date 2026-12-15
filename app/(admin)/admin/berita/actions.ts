@@ -39,6 +39,8 @@ export interface CreateBeritaResult {
   error?: string;
 }
 
+const BERITA_UPLOAD_URL_REGEX = /^\/uploads\/berita\/[a-zA-Z0-9._-]+$/;
+
 function isValidImagePath(url: string | null | undefined): url is string {
   if (!url || typeof url !== 'string') {
     return false;
@@ -49,7 +51,42 @@ function isValidImagePath(url: string | null | undefined): url is string {
     allowHash: false,
     fallback: '',
   });
-  return Boolean(safe);
+  if (!safe) {
+    return false;
+  }
+  // Tolak referensi file unggahan dari modul lain (transparansi, banner, avatar, dll.).
+  if (safe.startsWith('/uploads/') && !BERITA_UPLOAD_URL_REGEX.test(safe)) {
+    return false;
+  }
+  return true;
+}
+
+function isBeritaUploadUrl(url: string | null | undefined): url is string {
+  return typeof url === 'string' && BERITA_UPLOAD_URL_REGEX.test(url.trim());
+}
+
+function escapeSqlLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, '\\$&');
+}
+
+async function deleteUnreferencedBeritaUpload(fileUrl: string): Promise<void> {
+  if (!isBeritaUploadUrl(fileUrl)) return;
+  const trimmed = fileUrl.trim();
+
+  // Pastikan berkas tidak lagi dipakai oleh artikel lain sebelum dihapus dari disk.
+  const refCheck = await pool.query(
+    `SELECT 1
+     FROM public.berita
+     WHERE image_url = $1
+        OR content LIKE $2 ESCAPE '\\'
+     LIMIT 1`,
+    [trimmed, `%${escapeSqlLikePattern(trimmed)}%`]
+  );
+  if ((refCheck.rowCount ?? 0) > 0) {
+    return;
+  }
+
+  await deleteUploadedFileSafely(trimmed);
 }
 
 function extractInlineUploadUrls(html: string | null | undefined): string[] {
@@ -508,12 +545,13 @@ export async function deleteNewsAction(id: number | string): Promise<{
       deletedContent = delRes.rows[0]?.content ?? null;
     }
 
-    const filesToClean = [
-      deletedImageUrl,
+    const candidateUrls = [
+      ...(isBeritaUploadUrl(deletedImageUrl) ? [deletedImageUrl.trim()] : []),
       ...extractInlineUploadUrls(deletedContent),
     ];
+    const filesToClean = [...new Set(candidateUrls)];
     await Promise.all(
-      filesToClean.map((fileUrl) => deleteUploadedFileSafely(fileUrl))
+      filesToClean.map((fileUrl) => deleteUnreferencedBeritaUpload(fileUrl))
     );
 
     revalidateBeritaPaths();

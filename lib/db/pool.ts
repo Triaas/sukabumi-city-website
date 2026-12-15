@@ -45,7 +45,24 @@ export function getPgPoolConfig(overrides?: Partial<PoolConfig>): PoolConfig {
   };
 }
 
-export const pool = new Pool(getPgPoolConfig({ max: 10 }));
+declare global {
+  var __sukabumiPgPool: Pool | undefined;
+}
+
+function createSharedPool(): Pool {
+  const sharedPool = new Pool(getPgPoolConfig({ max: 10 }));
+  // Cegah error idle client dari pg menjatuhkan proses Next.js saat DB restart atau koneksi putus sesaat.
+  sharedPool.on('error', (err) => {
+    console.error('[db/pool] Unexpected error on idle PostgreSQL client:', err);
+  });
+  return sharedPool;
+}
+
+export const pool = globalThis.__sukabumiPgPool ?? createSharedPool();
+
+if (!globalThis.__sukabumiPgPool) {
+  globalThis.__sukabumiPgPool = pool;
+}
 
 export default pool;
 

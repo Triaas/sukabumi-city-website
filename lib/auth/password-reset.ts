@@ -10,28 +10,41 @@ export function hashPasswordResetToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
+const SAFE_HOST_HEADER_REGEX = /^[a-z0-9.-]+(?::\d{1,5})?$/i;
+
 export async function resolveAppBaseUrl(): Promise<string> {
   const configured = process.env.APP_URL?.trim();
   if (configured) {
     return configured.replace(/\/+$/, '');
   }
 
+  if (process.env.NODE_ENV === 'production') {
+    console.warn(
+      '[auth/password-reset] APP_URL belum diatur di produksi; menyusun tautan reset dari header Host.'
+    );
+  }
+
   try {
     const reqHeaders = await headers();
-    const host =
+    // Utamakan header Host yang dikunci Nginx daripada X-Forwarded-Host untuk mencegah Host Header Poisoning.
+    const candidateHost =
+      reqHeaders.get('host')?.trim() ||
       reqHeaders.get('x-forwarded-host')?.split(',')[0]?.trim() ||
-      reqHeaders.get('host')?.trim();
-    if (host) {
+      '';
+    if (candidateHost && SAFE_HOST_HEADER_REGEX.test(candidateHost)) {
       const forwardedProto = reqHeaders
         .get('x-forwarded-proto')
         ?.split(',')[0]
-        ?.trim();
+        ?.trim()
+        .toLowerCase();
       const proto =
-        forwardedProto ||
-        (host.startsWith('localhost') || host.startsWith('127.0.0.1')
-          ? 'http'
-          : 'https');
-      return `${proto}://${host}`;
+        forwardedProto === 'http' || forwardedProto === 'https'
+          ? forwardedProto
+          : candidateHost.startsWith('localhost') ||
+              candidateHost.startsWith('127.0.0.1')
+            ? 'http'
+            : 'https';
+      return `${proto}://${candidateHost}`;
     }
   } catch {
     // Fallback aman apabila konteks header request tidak tersedia.

@@ -1,6 +1,11 @@
+import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import ReporterShell from './ReporterShell';
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 export default async function ReporterLayout({
   children,

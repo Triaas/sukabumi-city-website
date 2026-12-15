@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, Calendar, User, Eye, Image as ImageIcon } from 'lucide-react'
@@ -6,9 +7,54 @@ import ArticleTtsButton from '@/components/tts/ArticleTtsButton'
 import { getCurrentUser } from '@/lib/auth'
 import { getNewsBySlug, getRelatedNews } from '@/lib/db'
 import { sanitizeRichTextHtml } from '@/lib/security/sanitize'
+import { stripHtmlToExcerpt } from '@/lib/site-url'
 import FallbackImage from '@/components/FallbackImage'
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>
+}): Promise<Metadata> {
+  const { slug } = await params
+  const article = await getNewsBySlug(slug)
+
+  if (!article) {
+    return {
+      title: 'Berita Tidak Ditemukan | Pemerintah Kota Sukabumi',
+      robots: { index: false, follow: false },
+    }
+  }
+
+  const description =
+    stripHtmlToExcerpt(article.content, 160) ||
+    `Berita resmi Pemerintah Kota Sukabumi: ${article.title}`
+  const coverImage = article.image || '/images/Lambang_Kota_Sukabumi.png'
+
+  return {
+    title: `${article.title} | Pemerintah Kota Sukabumi`,
+    description,
+    openGraph: {
+      type: 'article',
+      locale: 'id_ID',
+      title: article.title,
+      description,
+      images: [
+        {
+          url: coverImage,
+          alt: article.caption || article.title,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: article.title,
+      description,
+      images: [coverImage],
+    },
+  }
+}
 
 export default async function ArticlePage({
   params,

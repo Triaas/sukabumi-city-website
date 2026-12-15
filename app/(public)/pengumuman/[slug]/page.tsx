@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowLeft, Calendar, User, Eye } from 'lucide-react'
@@ -13,8 +14,58 @@ import {
   getAnnouncements,
   getPengumumanDetailBySlug,
 } from '@/lib/announcements'
+import { stripHtmlToExcerpt } from '@/lib/site-url'
 
 export const dynamic = 'force-dynamic'
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>
+}): Promise<Metadata> {
+  const { slug } = await params
+  const cmsAnnouncement = await getPengumumanDetailBySlug(slug, false)
+  const legacyAnnouncement = cmsAnnouncement
+    ? null
+    : await getAnnouncementBySlug(slug)
+  const announcement = cmsAnnouncement ?? legacyAnnouncement
+
+  if (!announcement) {
+    return {
+      title: 'Pengumuman Tidak Ditemukan | Pemerintah Kota Sukabumi',
+      robots: { index: false, follow: false },
+    }
+  }
+
+  const description =
+    stripHtmlToExcerpt(announcement.content, 160) ||
+    `Pengumuman resmi Pemerintah Kota Sukabumi: ${announcement.title}`
+  const coverImage =
+    cmsAnnouncement?.thumbnailUrl || '/images/toa_pengumuman.jpg'
+
+  return {
+    title: `${announcement.title} | Pengumuman Pemerintah Kota Sukabumi`,
+    description,
+    openGraph: {
+      type: 'article',
+      locale: 'id_ID',
+      title: announcement.title,
+      description,
+      images: [
+        {
+          url: coverImage,
+          alt: announcement.title,
+        },
+      ],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: announcement.title,
+      description,
+      images: [coverImage],
+    },
+  }
+}
 
 export default async function AnnouncementDetailPage({
   params,
