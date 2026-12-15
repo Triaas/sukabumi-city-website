@@ -9,6 +9,8 @@ export interface PublicTransparansiDoc {
   description: string;
   date: string;
   pdfUrl: string | null;
+  authorName: string;
+  authorAvatarUrl: string | null;
 }
 
 function formatEffectiveDateIndo(
@@ -40,18 +42,21 @@ export async function getTransparansiDokumen(): Promise<PublicTransparansiDoc[]>
   try {
     const query = `
       SELECT
-        id,
-        title,
-        slug,
-        description,
-        TO_CHAR(effective_date, 'YYYY-MM-DD') AS effective_date_str,
-        effective_date,
-        pdf_url AS "pdfUrl",
-        created_at
-      FROM public.transparansi
-      WHERE UPPER(status) IN ('PUBLISHED', 'PUBLISH')
-        AND effective_date <= GREATEST(CURRENT_DATE, (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)
-      ORDER BY effective_date DESC, created_at DESC
+        t.id,
+        t.title,
+        t.slug,
+        t.description,
+        TO_CHAR(t.effective_date, 'YYYY-MM-DD') AS effective_date_str,
+        t.effective_date,
+        t.pdf_url AS "pdfUrl",
+        t.created_at,
+        u.name AS "authorName",
+        u.avatar_url AS "authorAvatarUrl"
+      FROM public.transparansi t
+      LEFT JOIN public.users u ON u.id = t.author_id
+      WHERE UPPER(t.status) IN ('PUBLISHED', 'PUBLISH')
+        AND t.effective_date <= GREATEST(CURRENT_DATE, (CURRENT_TIMESTAMP AT TIME ZONE 'Asia/Jakarta')::date)
+      ORDER BY t.effective_date DESC, t.created_at DESC
     `;
     const { rows } = await pool.query(query);
 
@@ -60,10 +65,12 @@ export async function getTransparansiDokumen(): Promise<PublicTransparansiDoc[]>
       title: doc.title,
       slug: doc.slug,
       type: 'PDF',
-      category: 'Transparansi Pengelolaan Keuangan Daerah',
-      description: doc.description || doc.title,
+      category: 'Transparansi Dokumen Daerah',
+      description: (doc.description || '').trim(),
       date: formatEffectiveDateIndo(doc.effective_date_str || doc.effective_date),
       pdfUrl: doc.pdfUrl || null,
+      authorName: (doc.authorName || '').trim() || 'Pemerintah Kota Sukabumi',
+      authorAvatarUrl: doc.authorAvatarUrl || null,
     }));
   } catch (error) {
     console.error('Error fetching transparansi dokumen:', error);

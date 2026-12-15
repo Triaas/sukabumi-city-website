@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import pool from '@/lib/db/pool';
 import { requireRole } from '@/lib/auth';
+import { getRoleLabel, type UserRole } from '@/lib/types/berita';
 import { slugifyTitle } from '@/lib/berita/slug';
 import { sanitizeSafeUrl } from '@/lib/security/sanitize';
 import {
@@ -22,6 +23,10 @@ export interface TransparansiRow {
   status: string;
   created_at: Date | string;
   updated_at: Date | string;
+  author_id?: number | null;
+  author_name?: string | null;
+  author_role?: UserRole | null;
+  author_avatar_url?: string | null;
 }
 
 export interface TransparansiItem {
@@ -37,6 +42,13 @@ export interface TransparansiItem {
   status: 'Diterbitkan' | 'Draf';
   created_at: string;
   updated_at: string;
+  author: {
+    name: string;
+    role: string;
+    avatar: string;
+    avatarUrl: string | null;
+    avatarBg: string;
+  };
 }
 
 export interface TransparansiMutationResult {
@@ -123,20 +135,53 @@ function toUiStatus(rawStatus: string | null | undefined): 'Diterbitkan' | 'Draf
   return normalizeDbStatus(rawStatus) === 'PUBLISHED' ? 'Diterbitkan' : 'Draf';
 }
 
+function getNameInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return 'SA';
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
+let ensuredTransparansiTable = false;
+
 async function ensureTransparansiTable(): Promise<void> {
+  if (ensuredTransparansiTable) return;
   await pool.query(`
     CREATE TABLE IF NOT EXISTS public.transparansi (
       id SERIAL PRIMARY KEY,
       title VARCHAR(255) NOT NULL,
       slug VARCHAR(255) UNIQUE NOT NULL,
-      description TEXT NOT NULL,
+      description TEXT NOT NULL DEFAULT '',
       effective_date DATE NOT NULL,
       pdf_url VARCHAR(500) NOT NULL,
       status VARCHAR(20) DEFAULT 'PUBLISHED' CHECK (status IN ('DRAFT', 'PUBLISHED')),
+      is_archive BOOLEAN NOT NULL DEFAULT FALSE,
+      author_id INTEGER REFERENCES public.users(id) ON DELETE SET NULL,
       created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
       updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
     )
   `);
+  await pool.query(`
+    ALTER TABLE public.transparansi
+      ADD COLUMN IF NOT EXISTS is_archive BOOLEAN NOT NULL DEFAULT FALSE
+  `);
+  await pool.query(`
+    ALTER TABLE public.transparansi
+      ADD COLUMN IF NOT EXISTS author_id INTEGER REFERENCES public.users(id) ON DELETE SET NULL
+  `);
+  await pool.query(`
+    UPDATE public.transparansi
+    SET author_id = (
+      SELECT id
+      FROM public.users
+      WHERE role = 'SUPER_ADMIN'
+      ORDER BY is_primary DESC, id ASC
+      LIMIT 1
+    )
+    WHERE author_id IS NULL
+      AND COALESCE(is_archive, FALSE) = FALSE
+  `);
+  ensuredTransparansiTable = true;
 }
 
 async function generateUniqueTransparansiSlug(
@@ -174,18 +219,24 @@ export async function getTransparansiList(): Promise<TransparansiItem[]> {
     await ensureTransparansiTable();
     const result = await pool.query<TransparansiRow>(
       `SELECT
-         id,
-         title,
-         slug,
-         description,
-         TO_CHAR(effective_date, 'YYYY-MM-DD') AS effective_date_str,
-         effective_date,
-         pdf_url,
-         status,
-         created_at,
-         updated_at
-       FROM public.transparansi
-       ORDER BY effective_date DESC, created_at DESC`
+         t.id,
+         t.title,
+         t.slug,
+         t.description,
+         TO_CHAR(t.effective_date, 'YYYY-MM-DD') AS effective_date_str,
+         t.effective_date,
+         t.pdf_url,
+         t.status,
+         t.author_id,
+         t.created_at,
+         t.updated_at,
+         u.name AS author_name,
+         u.role AS author_role,
+         u.avatar_url AS author_avatar_url
+       FROM public.transparansi t
+       LEFT JOIN public.users u ON u.id = t.author_id
+       WHERE COALESCE(t.is_archive, FALSE) = FALSE
+       ORDER BY t.effective_date DESC, t.created_at DESC`
     );
 
     return result.rows.map((row, idx) => {
@@ -197,6 +248,10 @@ export async function getTransparansiList(): Promise<TransparansiItem[]> {
       const updatedIso = row.updated_at
         ? new Date(row.updated_at).toISOString()
         : createdIso;
+      const authorName = row.author_name || 'Super Admin';
+      const authorRoleLabel = row.author_role
+        ? getRoleLabel(row.author_role)
+        : 'Super Admin';
 
       return {
         id: Number(row.id),
@@ -211,6 +266,13 @@ export async function getTransparansiList(): Promise<TransparansiItem[]> {
         status: toUiStatus(row.status),
         created_at: createdIso,
         updated_at: updatedIso,
+        author: {
+          name: authorName,
+          role: authorRoleLabel,
+          avatar: getNameInitials(authorName),
+          avatarUrl: row.author_avatar_url || null,
+          avatarBg: 'bg-[#dcfce7] text-[#16a34a]',
+        },
       };
     });
   } catch (error: unknown) {
@@ -222,7 +284,7 @@ export async function getTransparansiList(): Promise<TransparansiItem[]> {
 export async function createTransparansiAction(
   formData: FormData
 ): Promise<TransparansiMutationResult> {
-  await requireRole(['SUPER_ADMIN', 'ADMIN_PENGUMUMAN']);
+  const user = await requireRole(['SUPER_ADMIN', 'ADMIN_PENGUMUMAN']);
   try {
     await ensureTransparansiTable();
 
@@ -259,17 +321,10 @@ export async function createTransparansiAction(
       };
     }
 
-    if (!isDraft && !description) {
-      return {
-        success: false,
-        error: 'Deskripsi program wajib diisi.',
-      };
-    }
-
     if (!effectiveDate || !/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) {
       return {
         success: false,
-        error: 'Tanggal pemberlakuan wajib diisi dengan format yang valid.',
+        error: 'Tanggal publikasi wajib diisi dengan format yang valid.',
       };
     }
 
@@ -277,7 +332,7 @@ export async function createTransparansiAction(
       return {
         success: false,
         error:
-          'Tanggal pemberlakuan tidak boleh melebihi tanggal hari ini (WIB).',
+          'Tanggal publikasi tidak boleh melebihi tanggal hari ini (WIB).',
       };
     }
 
@@ -304,12 +359,13 @@ export async function createTransparansiAction(
          effective_date,
          pdf_url,
          status,
+         author_id,
          created_at,
          updated_at
        )
-       VALUES ($1, $2, $3, $4::date, $5, $6, NOW(), NOW())
+       VALUES ($1, $2, $3, $4::date, $5, $6, $7, NOW(), NOW())
        RETURNING id, slug`,
-      [title, slug, description, effectiveDate, finalPdfUrl, dbStatus]
+      [title, slug, description, effectiveDate, finalPdfUrl, dbStatus, user.id]
     );
 
     revalidateTransparansiPaths();
@@ -356,7 +412,7 @@ export async function updateTransparansiAction(
     }
 
     const existingCheck = await pool.query<TransparansiRow>(
-      'SELECT * FROM public.transparansi WHERE id = $1 LIMIT 1',
+      'SELECT * FROM public.transparansi WHERE id = $1 AND COALESCE(is_archive, FALSE) = FALSE LIMIT 1',
       [numericId]
     );
 
@@ -401,17 +457,10 @@ export async function updateTransparansiAction(
       };
     }
 
-    if (!isDraft && !description) {
-      return {
-        success: false,
-        error: 'Deskripsi program wajib diisi.',
-      };
-    }
-
     if (!effectiveDate || !/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) {
       return {
         success: false,
-        error: 'Tanggal pemberlakuan wajib diisi dengan format yang valid.',
+        error: 'Tanggal publikasi wajib diisi dengan format yang valid.',
       };
     }
 
@@ -419,7 +468,7 @@ export async function updateTransparansiAction(
       return {
         success: false,
         error:
-          'Tanggal pemberlakuan tidak boleh melebihi tanggal hari ini (WIB).',
+          'Tanggal publikasi tidak boleh melebihi tanggal hari ini (WIB).',
       };
     }
 
@@ -496,7 +545,7 @@ export async function deleteTransparansiAction(
     }
 
     const deleted = await pool.query<{ id: number; pdf_url: string | null }>(
-      'DELETE FROM public.transparansi WHERE id = $1 RETURNING id, pdf_url',
+      'DELETE FROM public.transparansi WHERE id = $1 AND COALESCE(is_archive, FALSE) = FALSE RETURNING id, pdf_url',
       [numericId]
     );
 
@@ -538,7 +587,7 @@ export async function unpublishTransparansiAction(
     }
 
     const checkRow = await pool.query<TransparansiRow>(
-      'SELECT id, title, status FROM public.transparansi WHERE id = $1 LIMIT 1',
+      'SELECT id, title, status FROM public.transparansi WHERE id = $1 AND COALESCE(is_archive, FALSE) = FALSE LIMIT 1',
       [numericId]
     );
 

@@ -25,6 +25,7 @@ import {
     Loader2,
     Send,
     Save,
+    User,
 } from 'lucide-react'
 import {
     createTransparansiAction,
@@ -138,10 +139,16 @@ function getPdfDisplayName(pathOrName: string | null | undefined): string {
 
 interface TransparansiClientProps {
     initialData: TransparansiItem[]
+    currentUserName?: string
+    currentUserRoleLabel?: string
+    currentUserAvatarUrl?: string | null
 }
 
 export default function TransparansiClient({
     initialData,
+    currentUserName = 'Admin',
+    currentUserRoleLabel = 'Admin',
+    currentUserAvatarUrl = null,
 }: TransparansiClientProps) {
     const router = useRouter()
     const [isPending, startTransition] = useTransition()
@@ -300,7 +307,8 @@ export default function TransparansiClient({
                 !query ||
                 item.title.toLowerCase().includes(query) ||
                 (item.description &&
-                    item.description.toLowerCase().includes(query))
+                    item.description.toLowerCase().includes(query)) ||
+                item.author.name.toLowerCase().includes(query)
 
             const matchStatus =
                 statusFilter === 'Semua Status' || item.status === statusFilter
@@ -526,13 +534,10 @@ export default function TransparansiClient({
                 nextErrors.title = 'Judul dokumen wajib diisi.'
             }
             if (!trimmedDate) {
-                nextErrors.effectiveDate = 'Tanggal pemberlakuan wajib diisi.'
+                nextErrors.effectiveDate = 'Tanggal publikasi wajib diisi.'
             } else if (trimmedDate > maxDate) {
                 nextErrors.effectiveDate =
-                    'Tanggal pemberlakuan tidak boleh melebihi tanggal hari ini (WIB).'
-            }
-            if (!trimmedDesc) {
-                nextErrors.description = 'Deskripsi program wajib diisi.'
+                    'Tanggal publikasi tidak boleh melebihi tanggal hari ini (WIB).'
             }
             const missingPdf = !pdfFileObj && !formData.pdfFile.trim()
             if (missingPdf) {
@@ -551,7 +556,7 @@ export default function TransparansiClient({
         } else if (trimmedDate > maxDate) {
             setFieldErrors({
                 effectiveDate:
-                    'Tanggal pemberlakuan tidak boleh melebihi tanggal hari ini (WIB).',
+                    'Tanggal publikasi tidak boleh melebihi tanggal hari ini (WIB).',
             })
             setFormError(null)
             return null
@@ -621,6 +626,13 @@ export default function TransparansiClient({
                     status: targetStatus,
                     created_at: new Date().toISOString(),
                     updated_at: new Date().toISOString(),
+                    author: {
+                        name: 'Admin',
+                        role: '',
+                        avatar: 'AD',
+                        avatarUrl: null,
+                        avatarBg: 'bg-[#dcfce7] text-[#16a34a]',
+                    },
                 })
                 setFeedback({
                     type: 'success',
@@ -1115,7 +1127,10 @@ export default function TransparansiClient({
                                     STATUS
                                 </th>
                                 <th className="py-4 px-4 text-left w-44">
-                                    TANGGAL BERLAKU
+                                    TANGGAL PUBLIKASI
+                                </th>
+                                <th className="py-4 px-4 text-left w-48">
+                                    PENERBIT
                                 </th>
                                 <th className="py-4 px-4 text-center w-32">
                                     AKSI
@@ -1126,7 +1141,7 @@ export default function TransparansiClient({
                             {paginatedData.length === 0 ? (
                                 <tr>
                                     <td
-                                        colSpan={6}
+                                        colSpan={7}
                                         className="py-12 text-center text-slate-400"
                                     >
                                         Tidak ada dokumen transparansi yang cocok dengan filter atau kata kunci. Tambahkan dokumen baru atau sesuaikan kata kunci pencarian.
@@ -1215,11 +1230,43 @@ export default function TransparansiClient({
                                             )}
                                         </td>
 
-                                        {/* TANGGAL BERLAKU */}
+                                        {/* TANGGAL PUBLIKASI */}
                                         <td className="py-4 px-4 text-left whitespace-nowrap">
                                             <span className="font-medium text-[#172135] text-xs">
                                                 {item.effectiveDate}
                                             </span>
+                                        </td>
+
+                                        {/* PENULIS */}
+                                        <td className="py-4 px-4 text-left">
+                                            <div className="flex items-center gap-2.5">
+                                                {item.author.avatarUrl ? (
+                                                    <img
+                                                        src={item.author.avatarUrl}
+                                                        alt={`Foto profil ${item.author.name}`}
+                                                        width={28}
+                                                        height={28}
+                                                        className="w-7 h-7 rounded-full object-cover shrink-0 border border-slate-200"
+                                                    />
+                                                ) : (
+                                                    <div className="w-7 h-7 rounded-full flex items-center justify-center shrink-0 bg-slate-300 text-white">
+                                                        <User
+                                                            size={14}
+                                                            aria-hidden="true"
+                                                        />
+                                                    </div>
+                                                )}
+                                                <div className="min-w-0">
+                                                    <p className="font-bold text-[#172135] text-xs truncate">
+                                                        {item.author.name}
+                                                    </p>
+                                                    {item.author.role && (
+                                                        <p className="text-[11px] text-[#566276] mt-0.5 truncate">
+                                                            {item.author.role}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </div>
                                         </td>
 
                                         {/* AKSI */}
@@ -1476,10 +1523,10 @@ export default function TransparansiClient({
                                 )}
                             </div>
 
-                            {/* 2. Tanggal Pemberlakuan */}
+                            {/* 2. Tanggal Publikasi */}
                             <div>
                                 <label className="block font-semibold text-[#172135] mb-1">
-                                    Tanggal Pemberlakuan{' '}
+                                    Tanggal Publikasi{' '}
                                     <span className="text-red-500">*</span>
                                 </label>
                                 <input
@@ -1515,15 +1562,14 @@ export default function TransparansiClient({
                                 </p>
                             </div>
 
-                            {/* 3. Deskripsi Program (Wajib) */}
+                            {/* 3. Deskripsi Program (Opsional) */}
                             <div>
                                 <label className="block font-semibold text-[#172135] mb-1">
                                     Deskripsi Program{' '}
-                                    <span className="text-red-500">*</span>
+                                    <span className="text-slate-400 font-normal">(Opsional)</span>
                                 </label>
                                 <textarea
                                     rows={3}
-                                    required
                                     placeholder="Tuliskan ringkasan pokok, keterangan, atau rincian dokumen..."
                                     value={formData.description}
                                     onChange={(e) => {
@@ -1664,7 +1710,44 @@ export default function TransparansiClient({
                                 )}
                             </div>
 
-                            {/* 5. Status Publikasi & Aksi */}
+                            {/* 5. Penerbit (Read-only) */}
+                            <div>
+                                <label className="block font-semibold text-[#172135] mb-1">
+                                    Penerbit
+                                </label>
+                                <div className="flex items-center gap-3 px-3.5 py-3 bg-[#f8fafc] border border-slate-200 rounded-xl">
+                                    {currentUserAvatarUrl ? (
+                                        <img
+                                            src={currentUserAvatarUrl}
+                                            alt={`Foto profil ${currentUserName}`}
+                                            width={32}
+                                            height={32}
+                                            className="w-8 h-8 rounded-full object-cover shrink-0 border border-slate-200"
+                                        />
+                                    ) : (
+                                        <div className="w-8 h-8 rounded-full bg-[#dcfce7] text-[#16a34a] flex items-center justify-center shrink-0">
+                                            <User
+                                                size={16}
+                                                aria-hidden="true"
+                                            />
+                                        </div>
+                                    )}
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-xs font-bold text-[#172135] truncate">
+                                            {currentUserName}
+                                        </p>
+                                        <p className="text-[11px] text-slate-500 mt-0.5">
+                                            {currentUserRoleLabel}
+                                        </p>
+                                    </div>
+                                </div>
+                                <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+                                    Terisi otomatis dari sesi admin yang sedang
+                                    aktif.
+                                </p>
+                            </div>
+
+                            {/* 6. Status Publikasi & Aksi */}
                             <div className="space-y-2.5 pt-2 border-t border-slate-100">
                                 <label className="block font-semibold text-[#172135]">
                                     Status Publikasi
@@ -1859,10 +1942,10 @@ export default function TransparansiClient({
                                 )}
                             </div>
 
-                            {/* 2. Tanggal Pemberlakuan */}
+                            {/* 2. Tanggal Publikasi */}
                             <div>
                                 <label className="block font-semibold text-[#172135] mb-1">
-                                    Tanggal Pemberlakuan{' '}
+                                    Tanggal Publikasi{' '}
                                     <span className="text-red-500">*</span>
                                 </label>
                                 <input
@@ -1898,15 +1981,14 @@ export default function TransparansiClient({
                                 </p>
                             </div>
 
-                            {/* 3. Deskripsi Program (Wajib) */}
+                            {/* 3. Deskripsi Program (Opsional) */}
                             <div>
                                 <label className="block font-semibold text-[#172135] mb-1">
                                     Deskripsi Program{' '}
-                                    <span className="text-red-500">*</span>
+                                    <span className="text-slate-400 font-normal">(Opsional)</span>
                                 </label>
                                 <textarea
                                     rows={3}
-                                    required
                                     placeholder="Tuliskan ringkasan pokok, keterangan, atau rincian dokumen..."
                                     value={formData.description}
                                     onChange={(e) => {
@@ -2047,7 +2129,46 @@ export default function TransparansiClient({
                                 )}
                             </div>
 
-                            {/* 5. Status Publikasi & Aksi */}
+                            {/* 5. Penerbit (Read-only) */}
+                            <div>
+                                <label className="block font-semibold text-[#172135] mb-1">
+                                    Penerbit
+                                </label>
+                                <div className="flex items-center gap-3 px-3.5 py-3 bg-[#f8fafc] border border-slate-200 rounded-xl">
+                                    {editingItem.author?.avatarUrl ? (
+                                        <img
+                                            src={editingItem.author.avatarUrl}
+                                            alt={`Foto profil ${editingItem.author.name || currentUserName}`}
+                                            width={32}
+                                            height={32}
+                                            className="w-8 h-8 rounded-full object-cover shrink-0 border border-slate-200"
+                                        />
+                                    ) : (
+                                        <div className="w-8 h-8 rounded-full bg-[#dcfce7] text-[#16a34a] flex items-center justify-center shrink-0">
+                                            <User
+                                                size={16}
+                                                aria-hidden="true"
+                                            />
+                                        </div>
+                                    )}
+                                    <div className="flex-1 min-w-0">
+                                        <p className="text-xs font-bold text-[#172135] truncate">
+                                            {editingItem.author?.name ||
+                                                currentUserName}
+                                        </p>
+                                        <p className="text-[11px] text-slate-500 mt-0.5">
+                                            {editingItem.author?.role ||
+                                                currentUserRoleLabel}
+                                        </p>
+                                    </div>
+                                </div>
+                                <p className="text-[11px] text-slate-400 mt-1.5 leading-relaxed">
+                                    Penerbit awal dokumen tetap dipertahankan
+                                    saat diedit.
+                                </p>
+                            </div>
+
+                            {/* 6. Status Publikasi & Aksi */}
                             <div className="space-y-2.5 pt-2 border-t border-slate-100">
                                 <label className="block font-semibold text-[#172135]">
                                     Status Publikasi
@@ -2337,7 +2458,7 @@ export default function TransparansiClient({
                                     <div>
                                         <div className="mb-3 flex flex-wrap items-center gap-2">
                                             <span className="inline-block bg-[#f1f5f9] text-[#475569] text-xs font-medium px-3.5 py-1.5 rounded-md">
-                                                Transparansi Pengelolaan Keuangan Daerah
+                                                Transparansi Dokumen Daerah
                                             </span>
                                             {previewItem.status ===
                                             'Diterbitkan' ? (
@@ -2403,7 +2524,7 @@ export default function TransparansiClient({
                                                 />
                                             </svg>
                                             <span className="text-xs text-[#94a3b8] font-medium">
-                                                Tanggal Pemberlakuan
+                                                Tanggal Publikasi
                                             </span>
                                         </div>
                                         <p className="text-[#334155] text-sm md:text-sm pl-6">

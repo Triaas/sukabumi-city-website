@@ -10,8 +10,10 @@ import {
   ChevronLeft,
   ArrowLeft,
   ArrowRight,
+  Search,
   X,
   Image as ImageIcon,
+  User,
 } from 'lucide-react'
 import { useState, useEffect, useRef, isValidElement } from 'react'
 import { getAnnouncements, AnnouncementItem } from '@/lib/announcements'
@@ -1195,11 +1197,14 @@ interface TransparansiDoc {
   description: string
   date: string
   pdfUrl: string | null
+  authorName?: string
+  authorAvatarUrl?: string | null
 }
 
 function TransparansiDokumen() {
   const [documents, setDocuments] = useState<TransparansiDoc[]>([])
   const [isLoadingDocs, setIsLoadingDocs] = useState(true)
+  const [searchQuery, setSearchQuery] = useState('')
   const [currentPage, setCurrentPage] = useState(0)
   const [itemsPerPage, setItemsPerPage] = useState(6)
   const [selectedDocument, setSelectedDocument] =
@@ -1207,7 +1212,22 @@ function TransparansiDokumen() {
   const [downloadConfirm, setDownloadConfirm] =
     useState<TransparansiDoc | null>(null)
   const [useMobilePdfViewer, setUseMobilePdfViewer] = useState(false)
-  const totalPages = Math.ceil(documents.length / itemsPerPage)
+
+  const searchTokens = searchQuery
+    .trim()
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+
+  const filteredDocuments =
+    searchTokens.length > 0
+      ? documents.filter((doc) => {
+          const searchable = `${doc.title || ''} ${doc.date || ''}`.toLowerCase()
+          return searchTokens.every((token) => searchable.includes(token))
+        })
+      : documents
+
+  const totalPages = Math.ceil(filteredDocuments.length / itemsPerPage)
 
   useEffect(() => {
     const mq = window.matchMedia('(max-width: 1023px), (pointer: coarse)')
@@ -1223,14 +1243,17 @@ function TransparansiDokumen() {
       const next = mq.matches ? 2 : 6
       setItemsPerPage(next)
       setCurrentPage((prev) => {
-        const maxPage = Math.max(0, Math.ceil(documents.length / next) - 1)
+        const maxPage = Math.max(
+          0,
+          Math.ceil(filteredDocuments.length / next) - 1
+        )
         return Math.min(prev, maxPage)
       })
     }
     updateItemsPerPage()
     mq.addEventListener('change', updateItemsPerPage)
     return () => mq.removeEventListener('change', updateItemsPerPage)
-  }, [documents.length])
+  }, [filteredDocuments.length])
 
   useEffect(() => {
     fetch('/api/transparansi-dokumen', { cache: 'no-store' })
@@ -1245,7 +1268,7 @@ function TransparansiDokumen() {
       })
   }, [])
 
-  const currentDocuments = documents.slice(
+  const currentDocuments = filteredDocuments.slice(
     currentPage * itemsPerPage,
     (currentPage + 1) * itemsPerPage
   )
@@ -1256,6 +1279,22 @@ function TransparansiDokumen() {
 
   const handleNextPage = () => {
     setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1))
+  }
+
+  const activePage = currentPage + 1
+  const getPageNumbers = (): (number | '...')[] => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1)
+    }
+    const pages: (number | '...')[] = []
+    const left = Math.max(2, activePage - 1)
+    const right = Math.min(totalPages - 1, activePage + 1)
+    pages.push(1)
+    if (left > 2) pages.push('...')
+    for (let i = left; i <= right; i++) pages.push(i)
+    if (right < totalPages - 1) pages.push('...')
+    pages.push(totalPages)
+    return pages
   }
 
   const handleViewClick = (doc: TransparansiDoc) => {
@@ -1327,21 +1366,60 @@ function TransparansiDokumen() {
       className="bg-white px-4 py-10 md:px-8 lg:px-12 md:py-16"
     >
       <div className="mx-auto max-w-[1400px]">
-        <div className="mb-6 sm:mb-12 flex items-start justify-between">
+        <div className="mb-6 sm:mb-10 flex flex-col gap-5">
           <SectionHeading subtitle="Akses mudah ke dokumen resmi sebagai wujud transparansi dan akuntabilitas pemerintahan.">
             Transparansi Dokumen Daerah
           </SectionHeading>
+
+          <div className="relative w-full sm:w-80">
+            <label htmlFor="search-transparansi-dokumen" className="sr-only">
+              Cari judul atau tanggal dokumen
+            </label>
+            <Search
+              size={18}
+              aria-hidden="true"
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+            />
+            <input
+              id="search-transparansi-dokumen"
+              type="text"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value)
+                setCurrentPage(0)
+              }}
+              placeholder="Cari judul atau tanggal dokumen..."
+              className="w-full pl-11 pr-10 py-3 rounded-xl text-sm font-medium bg-white text-slate-700 border-2 border-slate-200 placeholder:text-slate-400 focus:outline-none focus:border-[#159447] focus:ring-2 focus:ring-[#159447]/20 transition-all shadow-sm"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearchQuery('')
+                  setCurrentPage(0)
+                }}
+                aria-label="Hapus pencarian"
+                className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-[#159447] hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#159447]/30 transition-colors cursor-pointer"
+              >
+                <X size={16} aria-hidden="true" />
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="flex flex-col">
           <div className="grid grid-cols-2 gap-2.5 sm:gap-4 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6">
             {isLoadingDocs ? (
-              <div className="col-span-full flex items-center justify-center py-16 text-slate-400 text-sm">
+              <div className="col-span-full flex items-center justify-center py-16 text-slate-500 text-sm">
                 Memuat dokumen...
               </div>
             ) : documents.length === 0 ? (
-              <div className="col-span-full flex items-center justify-center py-16 text-slate-400 text-sm">
+              <div className="col-span-full flex items-center justify-center py-16 text-slate-500 text-sm">
                 Belum ada dokumen transparansi yang diterbitkan.
+              </div>
+            ) : filteredDocuments.length === 0 ? (
+              <div className="col-span-full flex items-center justify-center py-16 text-slate-500 text-sm">
+                Dokumen tidak ditemukan.
               </div>
             ) : (
               currentDocuments.map((doc) => (
@@ -1402,35 +1480,67 @@ function TransparansiDokumen() {
           </div>
 
           {totalPages > 1 && (
-            <div className="mt-8 flex items-center justify-center gap-4">
+            <nav
+              aria-label="Navigasi halaman dokumen transparansi"
+              className="mt-10 flex items-center justify-center gap-2 flex-wrap"
+            >
               <button
+                type="button"
                 onClick={handlePrevPage}
                 disabled={currentPage === 0}
-                className={`flex items-center gap-2 rounded-lg px-4 py-2 font-medium transition-colors ${
+                aria-label="Halaman sebelumnya"
+                className={`flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#159447]/30 ${
                   currentPage === 0
-                    ? 'cursor-not-allowed bg-[#f1f3f4] text-[#9ca3af]'
-                    : 'bg-white text-[#374151] hover:bg-[#f9fafb] border border-[#e5e7eb]'
+                    ? 'cursor-not-allowed bg-slate-100 text-slate-400'
+                    : 'cursor-pointer bg-white text-slate-600 border border-slate-200 hover:border-[#159447] hover:text-[#159447] shadow-sm'
                 }`}
               >
-                <ArrowLeft size={16} />
+                <ChevronLeft size={16} aria-hidden="true" />
               </button>
 
-              <span className="text-sm text-[#6b7280]">
-                {currentPage + 1} of {totalPages}
-              </span>
+              <div className="flex items-center gap-1.5 flex-wrap justify-center">
+                {getPageNumbers().map((page, idx) =>
+                  page === '...' ? (
+                    <span
+                      key={`ellipsis-${idx}`}
+                      aria-hidden="true"
+                      className="w-10 h-10 flex items-center justify-center text-slate-400 font-semibold text-sm"
+                    >
+                      ...
+                    </span>
+                  ) : (
+                    <button
+                      key={page}
+                      type="button"
+                      onClick={() => setCurrentPage(page - 1)}
+                      aria-label={`Halaman ${page}`}
+                      aria-current={activePage === page ? 'page' : undefined}
+                      className={`w-10 h-10 rounded-xl text-sm font-bold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#159447]/30 cursor-pointer ${
+                        activePage === page
+                          ? 'bg-[#159447] text-white shadow-md shadow-green-200 scale-105'
+                          : 'bg-white text-slate-600 border border-slate-200 hover:border-[#159447] hover:text-[#159447]'
+                      }`}
+                    >
+                      {page}
+                    </button>
+                  )
+                )}
+              </div>
 
               <button
+                type="button"
                 onClick={handleNextPage}
                 disabled={currentPage === totalPages - 1}
-                className={`flex items-center gap-2 rounded-lg px-4 py-2 font-medium transition-colors ${
+                aria-label="Halaman selanjutnya"
+                className={`flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#159447]/30 ${
                   currentPage === totalPages - 1
-                    ? 'cursor-not-allowed bg-[#f1f3f4] text-[#9ca3af]'
-                    : 'bg-white text-[#374151] hover:bg-[#f9fafb] border border-[#e5e7eb]'
+                    ? 'cursor-not-allowed bg-slate-100 text-slate-400'
+                    : 'cursor-pointer bg-[#159447] text-white hover:bg-[#127a3a] shadow-sm shadow-green-200'
                 }`}
               >
-                <ArrowRight size={16} />
+                <ChevronRight size={16} aria-hidden="true" />
               </button>
-            </div>
+            </nav>
           )}
         </div>
 
@@ -1462,30 +1572,32 @@ function TransparansiDokumen() {
                         {selectedDocument.title}
                       </h2>
                     </div>
-                    <div>
-                      <div className="flex items-center gap-2 text-[#159447] mb-1">
-                        <svg
-                          className="w-4 h-4 shrink-0"
-                          fill="none"
-                          stroke="currentColor"
-                          viewBox="0 0 24 24"
-                          aria-hidden="true"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth={2}
-                            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                          />
-                        </svg>
-                        <span className="text-xs text-[#64748b] font-medium">
-                          Deskripsi Program
-                        </span>
+                    {selectedDocument.description && (
+                      <div>
+                        <div className="flex items-center gap-2 text-[#159447] mb-1">
+                          <svg
+                            className="w-4 h-4 shrink-0"
+                            fill="none"
+                            stroke="currentColor"
+                            viewBox="0 0 24 24"
+                            aria-hidden="true"
+                          >
+                            <path
+                              strokeLinecap="round"
+                              strokeLinejoin="round"
+                              strokeWidth={2}
+                              d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
+                            />
+                          </svg>
+                          <span className="text-xs text-[#64748b] font-medium">
+                            Deskripsi Program
+                          </span>
+                        </div>
+                        <p className="text-[#334155] text-sm pl-6 leading-relaxed break-words">
+                          {selectedDocument.description}
+                        </p>
                       </div>
-                      <p className="text-[#334155] text-sm pl-6 leading-relaxed break-words">
-                        {selectedDocument.description}
-                      </p>
-                    </div>
+                    )}
 
                     <div>
                       <div className="flex items-center gap-2 text-[#159447] mb-1">
@@ -1504,12 +1616,36 @@ function TransparansiDokumen() {
                           />
                         </svg>
                         <span className="text-xs text-[#64748b] font-medium">
-                          Tanggal Pemberlakuan
+                          Tanggal Publikasi
                         </span>
                       </div>
                       <p className="text-[#334155] text-sm pl-6">
                         {selectedDocument.date}
                       </p>
+                    </div>
+
+                    <div className="pt-3 sm:pt-4 border-t border-slate-200/80 lg:mt-auto">
+                      <p className="text-xs text-[#64748b] font-medium mb-2">
+                        Diterbitkan oleh
+                      </p>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        {selectedDocument.authorAvatarUrl ? (
+                          <img
+                            src={selectedDocument.authorAvatarUrl}
+                            alt={`Foto profil ${selectedDocument.authorName || 'Pemerintah Kota Sukabumi'}`}
+                            width={32}
+                            height={32}
+                            className="w-8 h-8 rounded-full object-cover shrink-0 border border-slate-200"
+                          />
+                        ) : (
+                          <div className="w-8 h-8 rounded-full bg-slate-300 text-white flex items-center justify-center shrink-0">
+                            <User size={16} aria-hidden="true" />
+                          </div>
+                        )}
+                        <span className="text-sm font-semibold text-[#1b293c] leading-snug break-words">
+                          {selectedDocument.authorName || 'Pemerintah Kota Sukabumi'}
+                        </span>
+                      </div>
                     </div>
                   </div>
 
