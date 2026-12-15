@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import { ArrowLeft, ExternalLink } from 'lucide-react'
 import LeadersGallery from '@/components/LeadersGallery'
 import MeaningCarousel from '@/components/MeaningCarousel'
@@ -22,30 +23,7 @@ export default async function DetailPage({
   const page = await getProfilePageBySlug(slug)
 
   if (!page) {
-    return (
-      <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
-        <div className="container mx-auto px-4 py-20 md:py-32">
-          <div className="max-w-2xl mx-auto text-center">
-            <div className="mb-8">
-              <h1 className="text-9xl font-bold text-[#159447] mb-4">404</h1>
-              <h2 className="text-3xl md:text-4xl font-bold text-[#172135] mb-4">
-                Halaman Tidak Ditemukan
-              </h2>
-              <p className="text-lg text-[#566276] mb-8">
-                Maaf, halaman yang Anda cari tidak tersedia atau telah dipindahkan.
-              </p>
-            </div>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-2 px-6 py-3 bg-[#159447] text-white font-semibold rounded-lg hover:bg-[#0f7a36] transition-colors duration-200 shadow-md hover:shadow-lg"
-            >
-              <ArrowLeft size={20} />
-              Kembali ke Beranda
-            </Link>
-          </div>
-        </div>
-      </main>
-    )
+    notFound()
   }
 
   const {
@@ -290,7 +268,7 @@ export async function generateMetadata({
 
   if (!page) {
     return {
-      title: '404 - Halaman Tidak Ditemukan | Pemerintah Kota Sukabumi',
+      title: '404 | Halaman Tidak Ditemukan - Pemerintah Kota Sukabumi',
       description: 'Halaman yang Anda cari tidak ditemukan.',
     }
   }

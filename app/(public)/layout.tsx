@@ -19,8 +19,10 @@ export default async function PublicLayout({
       <Navbar settings={settings.headerFooter} />
       {children}
       <Footer settings={settings.headerFooter} />
-      <ScrollToTop />
-      <TtsWidget />
+      <div data-public-chrome="true">
+        <ScrollToTop />
+        <TtsWidget />
+      </div>
     </TtsProvider>
   )
 }

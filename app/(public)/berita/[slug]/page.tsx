@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import { ArrowLeft, Calendar, User, Eye, Image as ImageIcon } from 'lucide-react'
 import ShareButtons from '@/components/ShareButtons'
 import ArticleTtsButton from '@/components/tts/ArticleTtsButton'
@@ -41,14 +42,7 @@ export default async function ArticlePage({
   const article = await getNewsBySlug(slug, previewContext)
 
   if (!article) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
-        <h1 className="text-4xl font-bold text-slate-800 mb-4">Berita Tidak Ditemukan</h1>
-        <Link href="/berita" className="text-[#159447] font-bold hover:underline inline-flex items-center gap-2">
-          <ArrowLeft size={20} /> Kembali ke Daftar Berita
-        </Link>
-      </div>
-    )
+    notFound()
   }
 
   // Ekstrak nama reporter dari konten HTML dan bersihkan dari artikel

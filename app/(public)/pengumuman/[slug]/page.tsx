@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { notFound } from 'next/navigation'
 import { ArrowLeft, Calendar, User, Eye } from 'lucide-react'
 import ShareButtons from '@/components/ShareButtons'
 import ArticleTtsButton from '@/components/tts/ArticleTtsButton'
@@ -52,14 +53,7 @@ export default async function AnnouncementDetailPage({
     .slice(0, 4)
 
   if (!announcement) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center bg-slate-50">
-        <h1 className="text-4xl font-bold text-slate-800 mb-4">Pengumuman Tidak Ditemukan</h1>
-        <Link href="/pengumuman" className="text-[#159447] font-bold hover:underline inline-flex items-center gap-2">
-          <ArrowLeft size={20} /> Kembali ke Daftar Pengumuman
-        </Link>
-      </div>
-    )
+    notFound()
   }
 
   // 1. Ekstrak URL PDF dari shortcode [embeddoc]
