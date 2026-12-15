@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { cookies } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import pool from '@/lib/db/pool';
 import { isPasswordExpired } from './password';
 import {
@@ -125,7 +125,7 @@ export async function requireAuth(options?: {
 }): Promise<AuthUser> {
   const user = await getCurrentUser();
   if (!user) {
-    redirect('/login');
+    notFound();
   }
 
   if (

@@ -14,10 +14,12 @@ function formatCountdown(totalSeconds: number): string {
 
 interface ForgotPasswordFormProps {
   expiryMinutes: number;
+  loginPath: string;
 }
 
 export default function ForgotPasswordForm({
   expiryMinutes,
+  loginPath,
 }: ForgotPasswordFormProps) {
   const [email, setEmail] = useState('');
   const [submittedEmail, setSubmittedEmail] = useState('');
@@ -99,8 +101,8 @@ export default function ForgotPasswordForm({
           <p>
             Jika email{' '}
             <span className="font-semibold break-all">{submittedEmail}</span>{' '}
-            terdaftar sebagai akun pengelola aktif, tautan untuk mengatur ulang
-            kata sandi telah dikirimkan.
+            terdaftar sebagai akun pengelola aktif pada gerbang ini, tautan
+            untuk mengatur ulang kata sandi telah dikirimkan.
           </p>
           <p className="text-emerald-900">
             Periksa kotak masuk atau folder spam Anda. Tautan berlaku selama{' '}
@@ -110,7 +112,7 @@ export default function ForgotPasswordForm({
 
         <div className="space-y-2.5">
           <Link
-            href="/login"
+            href={loginPath}
             className="w-full min-h-[46px] rounded-xl bg-[#12803d] hover:bg-[#0e6b32] active:bg-[#0b5628] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] focus-visible:ring-offset-2 motion-reduce:transition-none"
           >
             Kembali ke Halaman Masuk

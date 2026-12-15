@@ -35,8 +35,8 @@ Sistem menggunakan pengaturan hak akses berbasis peran (*Role-Based Access Contr
 
 ### 2.1. Cara Masuk (Login) ke Portal Pengelola
 
-1. Buka peramban (*browser*) lalu akses alamat halaman masuk portal pengelola: `https://<domain-portal>/login`.
-2. Masukkan **Alamat Email** kedinasan yang telah didaftarkan oleh Super Admin (contoh: `nama@sukabumikota.go.id`).
+1. Buka peramban (*browser*) lalu akses **alamat gerbang masuk khusus sesuai peran akun Anda** yang diberikan oleh Super Admin/Diskominfo (`https://<domain-portal>/<gerbang-peran>`). Demi keamanan, setiap peran (`Super Admin`, `Admin Berita`, dan `Reporter`) memiliki tautan gerbang masuk yang berbeda, sedangkan alamat umum seperti `/login`, `/admin`, atau `/reporter` sebelum login akan menampilkan halaman 404.
+2. Masukkan **Alamat Email** kedinasan yang telah didaftarkan oleh Super Admin (contoh: `nama@sukabumikota.go.id`). Pastikan Anda menggunakan gerbang yang sesuai dengan peran akun Anda.
 3. Masukkan **Kata Sandi** Anda. Anda dapat menekan ikon **mata** di sisi kanan kolom sandi untuk menampilkan atau menyembunyikan ketikan.
 4. *(Opsional)* Centang kotak **Ingatkan saya** jika Anda menggunakan perangkat kerja pribadi/kantor yang aman agar sesi login berlaku selama **7 hari** dan tidak perlu masuk ulang setiap hari. Jika tidak dicentang, sesi login berlaku selama **1 hari**.
 5. Klik tombol **Masuk ke Portal**.
@@ -81,18 +81,18 @@ Selalu keluar dari akun Anda setelah selesai bertugas, terutama jika menggunakan
 1. Klik kartu nama profil Anda di **pojok kiri bawah sidebar**.
 2. Klik menu **Keluar** (berwarna merah).
 3. Jendela **Konfirmasi Keluar** (*"Apakah Anda yakin ingin keluar dari akun ini?"*) akan muncul untuk mencegah keluar tanpa sengaja. Klik **Keluar** untuk mengonfirmasi (atau **Batal** / tombol `Esc` untuk tetap masuk).
-4. Setelah dikonfirmasi, sesi Anda akan dihapus dan browser akan kembali ke halaman **Masuk Portal Pengelola**.
+4. Setelah dikonfirmasi, sesi Anda akan dihapus dan browser akan kembali ke halaman gerbang masuk sesuai peran akun Anda.
 
-### 2.5. Lupa Kata Sandi & Reset Mandiri melalui Email (`/lupa-sandi`)
+### 2.5. Lupa Kata Sandi & Reset Mandiri melalui Email
 
 Apabila Anda lupa kata sandi login, Anda dapat mengatur ulang kata sandi secara mandiri tanpa harus menunggu Super Admin (selama konfigurasi email SMTP aktif di server):
-1. Pada halaman **Masuk Portal Pengelola** (`/login`), klik tautan **Lupa kata sandi?** untuk membuka `/lupa-sandi`.
+1. Pada halaman gerbang masuk sesuai peran akun Anda (`https://<domain-portal>/<gerbang-peran>`), klik tautan **Lupa kata sandi?** untuk membuka halaman permintaan reset peran tersebut (`/<gerbang-peran>/lupa-sandi`).
 2. Masukkan **Alamat Email** akun kedinasan Anda lalu klik tombol kirim tautan reset.
-   - Demi keamanan privasi akun, sistem menampilkan pesan konfirmasi netral meskipun email tidak terdaftar.
+   - Demi keamanan privasi akun, sistem menampilkan pesan konfirmasi netral meskipun email tidak terdaftar atau berbeda peran dengan gerbang yang dibuka.
    - Permintaan reset dibatasi *rate limit* (**5 percobaan / 15 menit**) untuk mencegah penyalahgunaan.
 3. Buka kotak masuk email Anda dan klik tautan reset kata sandi (`/reset-sandi?token=...`). Tautan bersifat **sekali pakai** dan berlaku selama **30 menit**.
 4. Pada halaman **Reset Kata Sandi**, masukkan **Kata Sandi Baru** (minimal 8 karakter, kombinasi huruf dan angka, tidak mengulang kata sandi lama) dan **Konfirmasi Kata Sandi Baru**, lalu simpan.
-5. Setelah berhasil, seluruh sesi login lama Anda otomatis dicabut dan Anda dapat masuk kembali menggunakan kata sandi baru.
+5. Setelah berhasil, seluruh sesi login lama Anda otomatis dicabut dan browser otomatis diarahkan kembali ke gerbang masuk peran Anda agar dapat masuk menggunakan kata sandi baru.
 
 ---
 
@@ -267,7 +267,7 @@ Sesuai konfigurasi hak akses sistem, peran `ADMIN_BERITA` difokuskan khusus pada
 | Kendala yang Dialami | Penyebab Umum | Solusi |
 | :--- | :--- | :--- |
 | **Gagal masuk dengan pesan *"Terlalu banyak percobaan gagal. Silakan coba lagi dalam MM:SS."*** | Salah memasukkan email/sandi sebanyak 5 kali dalam 15 menit. | Pantau hitung mundur *real-time* hingga `00:00` lalu coba masuk kembali dengan hati-hati. Jika ingin masuk memakai akun lain, ubah isi kolom **Alamat Email** agar peringatan dan timer hilang otomatis. Jika lupa kata sandi, gunakan tautan **Lupa kata sandi?** atau hubungi Super Admin. |
-| **Tautan reset kata sandi dari email tidak bisa dipakai / kedaluwarsa** | Tautan reset hanya berlaku **30 menit** dan bersifat **sekali pakai**. | Buka kembali `/lupa-sandi` untuk meminta tautan reset baru melalui email. |
+| **Tautan reset kata sandi dari email tidak bisa dipakai / kedaluwarsa** | Tautan reset hanya berlaku **30 menit** dan bersifat **sekali pakai**. | Buka kembali gerbang masuk sesuai peran akun Anda lalu klik **Lupa kata sandi?** untuk meminta tautan reset baru melalui email. |
 | **Kolom Nama Lengkap di halaman Edit Profil tidak bisa diubah** | Akun berstatus `REPORTER` atau `ADMIN_BERITA` (nama lengkap dikunci untuk konsistensi atribusi berita). | Hubungi **Super Admin** untuk memperbarui nama lengkap Anda melalui menu **Manajemen User**. |
 | **Perangkat Google Authenticator (`SUPER_ADMIN`) hilang atau tidak bisa diakses** | Verifikasi *step-up* TOTP aktif pada akun Super Admin sehingga aksi sensitif Manajemen User meminta kode 6 digit. | Hubungi tim IT / administrator server untuk menonaktifkan TOTP sementara melalui perintah CLI `pnpm run reset:totp -- <email_super_admin>`, lalu daftarkan ulang Google Authenticator di `/admin/profil`. |
 | **Diarahkan paksa ke halaman *Perbarui Kata Sandi* saat baru login** | Akun memakai sandi awal/sementara atau masa berlaku sandi (30 hari) sudah habis. | Buat kata sandi baru (minimal 8 karakter, huruf + angka, berbeda dari sandi-sandi sebelumnya) pada halaman tersebut. |

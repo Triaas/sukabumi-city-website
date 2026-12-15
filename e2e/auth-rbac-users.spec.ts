@@ -1,10 +1,17 @@
 import fs from 'fs'
 import path from 'path'
+import bcrypt from 'bcryptjs'
 import pg from 'pg'
 import { test, expect } from '@playwright/test'
+import {
+  escapeRegExp,
+  getRoleLoginPath,
+} from './helpers/auth-gateways'
 
 const { Pool } = pg
 const E2E_TEST_EMAIL = 'e2e.tester@sukabumikota.go.id'
+const E2E_TEMP_SUPERADMIN_EMAIL = 'e2e.rbac.superadmin@sukabumikota.go.id'
+const E2E_TEMP_SUPERADMIN_PASSWORD = 'TempSuperAdmin123!'
 
 // Gunakan sesi kosong agar seluruh skenario menguji gerbang autentikasi dari awal.
 test.use({ storageState: { cookies: [], origins: [] } })
@@ -80,8 +87,34 @@ async function cleanupE2eUser(): Promise<void> {
 
   try {
     await pool.query(
-      `DELETE FROM public.users WHERE LOWER(email) = LOWER($1)`,
-      [E2E_TEST_EMAIL]
+      `DELETE FROM public.users WHERE LOWER(email) IN (LOWER($1), LOWER($2))`,
+      [E2E_TEST_EMAIL, E2E_TEMP_SUPERADMIN_EMAIL]
+    )
+  } finally {
+    await pool.end()
+  }
+}
+
+async function createTempSuperAdminWithoutTotp(): Promise<void> {
+  loadEnvLocal()
+  const pool = createPgPool()
+
+  try {
+    const hash = await bcrypt.hash(E2E_TEMP_SUPERADMIN_PASSWORD, 10)
+    await pool.query(
+      `INSERT INTO public.users (
+         name,
+         email,
+         password_hash,
+         role,
+         is_primary,
+         is_active,
+         password_changed_at,
+         must_change_password,
+         totp_enabled
+       )
+       VALUES ($1, $2, $3, 'SUPER_ADMIN', FALSE, TRUE, NOW(), FALSE, FALSE)`,
+      ['Super Admin Uji E2E', E2E_TEMP_SUPERADMIN_EMAIL, hash]
     )
   } finally {
     await pool.end()
@@ -97,18 +130,60 @@ test.describe('Autentikasi, RBAC, Wajib Ganti Sandi, dan Manajemen User', () => 
     await cleanupE2eUser()
   })
 
-  test('1. Akses /admin tanpa login diarahkan ke /login', async ({ page }) => {
-    await page.goto('/admin')
-    await expect(page).toHaveURL(/\/login(\?.*)?$/)
-    await expect(
-      page.getByRole('heading', { name: 'Masuk Portal Pengelola' })
-    ).toBeVisible()
+  test('1. Akses tanpa sesi ke /admin, /reporter, /login, /lupa-sandi, dan /portal-gate mengembalikan 404', async ({
+    page,
+  }) => {
+    for (const blockedRoute of [
+      '/admin',
+      '/reporter',
+      '/login',
+      '/lupa-sandi',
+      '/portal-gate/super-admin',
+    ]) {
+      const res = await page.goto(blockedRoute)
+      expect(res?.status(), `Status HTTP untuk ${blockedRoute}`).toBe(404)
+      await expect(
+        page.getByRole('heading', { name: 'Halaman Tidak Ditemukan' })
+      ).toBeVisible()
+    }
+  })
+
+  test('1b. Login lintas gerbang peran ditolak dengan pesan generik', async ({
+    page,
+  }) => {
+    await page.goto(getRoleLoginPath('SUPER_ADMIN'))
+    await page.locator('#login-email').fill('adminberita@sukabumikota.go.id')
+    await page.locator('#login-password').fill('BeritaSukabumi123!')
+    await page.getByRole('button', { name: 'Masuk ke Portal' }).click()
+    await expect(page.locator('main [role="alert"]')).toContainText(
+      'Email atau kata sandi salah'
+    )
+
+    await page.goto(getRoleLoginPath('ADMIN_BERITA'))
+    await page.locator('#login-email').fill('reporter@sukabumikota.go.id')
+    await page.locator('#login-password').fill('ReporterSukabumi123!')
+    await page.getByRole('button', { name: 'Masuk ke Portal' }).click()
+    await expect(page.locator('main [role="alert"]')).toContainText(
+      'Email atau kata sandi salah'
+    )
+
+    await page.goto(getRoleLoginPath('REPORTER'))
+    await page.locator('#login-email').fill('superadmin@sukabumikota.go.id')
+    await page.locator('#login-password').fill('AdminSukabumi123!')
+    await page.getByRole('button', { name: 'Masuk ke Portal' }).click()
+    await expect(page.locator('main [role="alert"]')).toContainText(
+      'Email atau kata sandi salah'
+    )
   })
 
   test('2. ADMIN_BERITA dapat membuka /admin/berita tetapi ditolak dari /admin/pengaturan dan /admin/users', async ({
     page,
   }) => {
-    await page.goto('/login')
+    const adminBeritaLoginPath = getRoleLoginPath('ADMIN_BERITA')
+    await page.goto(adminBeritaLoginPath)
+    await expect(
+      page.getByRole('heading', { name: 'Masuk Portal Admin Berita' })
+    ).toBeVisible()
     await page.locator('#login-email').fill('adminberita@sukabumikota.go.id')
     await page.locator('#login-password').fill('BeritaSukabumi123!')
     await page.getByRole('button', { name: 'Masuk ke Portal' }).click()
@@ -123,12 +198,24 @@ test.describe('Autentikasi, RBAC, Wajib Ganti Sandi, dan Manajemen User', () => 
 
     await page.goto('/admin/users')
     await expect(page).toHaveURL(/\/admin\/berita$/)
+
+    // Keluar harus kembali ke gerbang login ADMIN_BERITA.
+    await page.locator('aside button[aria-haspopup="menu"]').click()
+    await page.getByRole('menuitem', { name: 'Keluar' }).click()
+    await page.getByRole('button', { name: 'Ya, Keluar' }).click()
+    await expect(page).toHaveURL(
+      new RegExp(`${escapeRegExp(adminBeritaLoginPath)}(\\?.*)?$`)
+    )
   })
 
   test('3. REPORTER diarahkan ke /reporter/berita dan ditolak saat mencoba membuka /admin', async ({
     page,
   }) => {
-    await page.goto('/login')
+    const reporterLoginPath = getRoleLoginPath('REPORTER')
+    await page.goto(reporterLoginPath)
+    await expect(
+      page.getByRole('heading', { name: 'Masuk Portal Reporter' })
+    ).toBeVisible()
     await page.locator('#login-email').fill('reporter@sukabumikota.go.id')
     await page.locator('#login-password').fill('ReporterSukabumi123!')
     await page.getByRole('button', { name: 'Masuk ke Portal' }).click()
@@ -143,11 +230,14 @@ test.describe('Autentikasi, RBAC, Wajib Ganti Sandi, dan Manajemen User', () => 
     page,
   }) => {
     await cleanupE2eUser()
+    await createTempSuperAdminWithoutTotp()
+    const superAdminLoginPath = getRoleLoginPath('SUPER_ADMIN')
+    const adminBeritaLoginPath = getRoleLoginPath('ADMIN_BERITA')
 
     try {
-      await page.goto('/login')
-      await page.locator('#login-email').fill('superadmin@sukabumikota.go.id')
-      await page.locator('#login-password').fill('AdminSukabumi123!')
+      await page.goto(superAdminLoginPath)
+      await page.locator('#login-email').fill(E2E_TEMP_SUPERADMIN_EMAIL)
+      await page.locator('#login-password').fill(E2E_TEMP_SUPERADMIN_PASSWORD)
       await page.getByRole('button', { name: 'Masuk ke Portal' }).click()
       await expect(page).toHaveURL(/\/admin$/)
 
@@ -178,6 +268,7 @@ test.describe('Autentikasi, RBAC, Wajib Ganti Sandi, dan Manajemen User', () => 
         name: 'Akun Baru Berhasil Dibuat',
       })
       await expect(createdDialog).toBeVisible()
+      await expect(createdDialog).toContainText(adminBeritaLoginPath)
       await expect(
         createdDialog.getByRole('button', { name: 'Salin Info Login' })
       ).toBeVisible()
@@ -190,11 +281,15 @@ test.describe('Autentikasi, RBAC, Wajib Ganti Sandi, dan Manajemen User', () => 
 
       await expect(page.getByText(E2E_TEST_EMAIL)).toBeVisible()
 
-      // Keluar dari sesi Super Admin lalu masuk menggunakan akun baru.
+      // Keluar dari sesi Super Admin (kembali ke gerbang SUPER_ADMIN), lalu masuk sebagai akun ADMIN_BERITA baru di gerbangnya.
       await page.locator('aside button[aria-haspopup="menu"]').click()
       await page.getByRole('menuitem', { name: 'Keluar' }).click()
-      await expect(page).toHaveURL(/\/login(\?.*)?$/)
+      await page.getByRole('button', { name: 'Ya, Keluar' }).click()
+      await expect(page).toHaveURL(
+        new RegExp(`${escapeRegExp(superAdminLoginPath)}(\\?.*)?$`)
+      )
 
+      await page.goto(adminBeritaLoginPath)
       await page.locator('#login-email').fill(E2E_TEST_EMAIL)
       await page.locator('#login-password').fill('SandiSementara123!')
       await page.getByRole('button', { name: 'Masuk ke Portal' }).click()

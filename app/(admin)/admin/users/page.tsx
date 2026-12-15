@@ -1,5 +1,9 @@
 import type { Metadata } from 'next';
-import { getCurrentSessionStepUpUntil, requireRole } from '@/lib/auth';
+import {
+  getAllLoginGatewayPaths,
+  getCurrentSessionStepUpUntil,
+  requireRole,
+} from '@/lib/auth';
 import { getUsersList } from '@/lib/users/actions';
 import UsersClient from './UsersClient';
 
@@ -27,6 +31,7 @@ export default async function AdminUsersPage() {
       initialStepUpValidUntil={
         stepUpValidUntil ? stepUpValidUntil.toISOString() : null
       }
+      loginGatewayPaths={getAllLoginGatewayPaths()}
     />
   );
 }

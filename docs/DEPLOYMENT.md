@@ -29,8 +29,9 @@ Portal Resmi Pemerintah Kota Sukabumi merupakan aplikasi web *full-stack* berbas
   - `X-Powered-By` dinonaktifkan (`poweredByHeader: false`).
   - Header keamanan aktif di seluruh rute: `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, dan `Content-Security-Policy` (mengizinkan widget Komdigi `https://widget.komdigi.go.id`, Google Fonts, embed YouTube, serta portal layanan Pemkot/Pemprov terkait pada `frame-src`).
   - Pada mode produksi (`NODE_ENV=production`), header `Strict-Transport-Security` (`max-age=63072000; includeSubDomains; preload`) dan atribut cookie sesi `Secure` aktif secara otomatis.
-- **Proteksi Rute & Berkas Warisan (`proxy.ts`)**:
-  - Melindungi rute `/admin/:path*`, `/reporter/:path*`, dan `/ganti-sandi-wajib/:path*` dengan memeriksa keberadaan cookie `sukabumi_session` (mengarahkan ke `/login?next=...` jika belum login).
+- **Proteksi Rute, Gerbang Login Terpisah, & Berkas Warisan (`proxy.ts`)**:
+  - Memetakan 3 gerbang login acak per peran (`LOGIN_PATH_SUPER_ADMIN`, `LOGIN_PATH_ADMIN_BERITA`, `LOGIN_PATH_REPORTER`) beserta rute lupa kata sandinya (`/<slug>/lupa-sandi`) secara internal melalui rewrite terpercaya.
+  - Memblokir akses langsung ke `/login`, `/lupa-sandi`, `/portal-gate/*`, serta rute terproteksi `/admin/:path*`, `/reporter/:path*`, dan `/ganti-sandi-wajib/:path*` tanpa cookie sesi `sukabumi_session` dengan respons HTTP `404`.
   - Memblokir akses langsung (HTTP `404`) terhadap ekstensi berkas sensitif (`.log`, `.php`, `.json`, `.dat`, `.mmdb`, `.htaccess`, `.sql`, `.txt`) di dalam direktori arsip lama `/wp-content/uploads/:path*`.
 
 ---
@@ -80,6 +81,9 @@ cp .env.example .env.local
 | `DB_NAME` | Opsional* | `db_smi_temp` | Nama database PostgreSQL. Default: `db_smi_temp`. |
 | `PASSWORD_EXPIRY_DAYS` | Opsional | `30` | Masa berlaku kata sandi akun admin/reporter dalam satuan hari sebelum pengguna diwajibkan mengganti sandi. Default: `30`. |
 | `TOTP_ENCRYPTION_KEY` | Wajib (TOTP) | `64_karakter_hex_acak` | Kunci enkripsi **AES-256-GCM** (64 karakter hex / 32 byte acak) untuk menyimpan *secret* Google Authenticator (TOTP). Buat dengan: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. |
+| `LOGIN_PATH_SUPER_ADMIN` | Disarankan (Prod) | `8d7cgsvjfz` | Slug URL gerbang masuk acak khusus peran `SUPER_ADMIN` (1 segmen, 4-64 karakter huruf kecil/angka/`-`/`_`, unik dan tidak menabrak rute sistem). |
+| `LOGIN_PATH_ADMIN_BERITA` | Disarankan (Prod) | `gx7wpbn4jj` | Slug URL gerbang masuk acak khusus peran `ADMIN_BERITA` (unik dari peran lain). |
+| `LOGIN_PATH_REPORTER` | Disarankan (Prod) | `mgfafuchez` | Slug URL gerbang masuk acak khusus peran `REPORTER` (unik dari peran lain). |
 | `APP_URL` | Disarankan (Prod) | `https://sukabumikota.go.id` | URL publik aplikasi untuk menyusun tautan reset kata sandi email (`/reset-sandi?token=...`). Default lokal: `http://localhost:3000`. |
 | `SMTP_HOST` | Opsional** | `mail.sukabumikota.go.id` | Host server SMTP instansi untuk mengirim email reset kata sandi mandiri. |
 | `SMTP_PORT` | Opsional** | `587` | Port server SMTP (`587` untuk STARTTLS atau `465` untuk SSL/TLS). Default: `587`. |
@@ -179,7 +183,7 @@ psql "$DATABASE_URL" -f migrations/008_replace_welcome_with_popup_setting.sql
 pnpm dev
 ```
 
-Aplikasi akan aktif di `http://localhost:3000`. Panel login CMS dapat diakses melalui `http://localhost:3000/login`.
+Aplikasi akan aktif di `http://localhost:3000`. Panel login CMS diakses melalui masing-masing gerbang peran sesuai konfigurasi `.env.local`: `http://localhost:3000/<LOGIN_PATH_SUPER_ADMIN>`, `http://localhost:3000/<LOGIN_PATH_ADMIN_BERITA>`, dan `http://localhost:3000/<LOGIN_PATH_REPORTER>` (rute `/login`, `/lupa-sandi`, serta akses `/admin` atau `/reporter` tanpa sesi mengembalikan HTTP `404`).
 
 ### 5.2. Daftar Skrip Penting (`package.json`)
 
@@ -390,7 +394,8 @@ Dashboard Admin menampilkan grafik pengunjung (7 hari, 30 hari, 1 tahun) dan 5 b
 - [ ] **Buat minimal 2 akun `SUPER_ADMIN` aktif** milik pejabat/administrator berbeda melalui menu **Manajemen Pengguna** di panel admin sebagai cadangan operasional (*business continuity*).
 - [ ] **Verifikasi masa berlaku sandi (`PASSWORD_EXPIRY_DAYS`)** sesuai kebijakan keamanan informasi Diskominfo (bawaan: 30 hari).
 - [ ] **Tetapkan `TOTP_ENCRYPTION_KEY`** (64 karakter hex acak) di `.env.local` dan aktifkan **Google Authenticator (TOTP)** pada setiap akun `SUPER_ADMIN` melalui halaman `/admin/profil`.
-- [ ] **Konfigurasi `APP_URL` dan variabel `SMTP_*`** di `.env.local` apabila fitur reset kata sandi mandiri via email (`/lupa-sandi`) diaktifkan untuk operator.
+- [ ] **Tetapkan `LOGIN_PATH_SUPER_ADMIN`, `LOGIN_PATH_ADMIN_BERITA`, dan `LOGIN_PATH_REPORTER`** di `.env.local` dengan slug acak unik per peran dan bagikan masing-masing URL hanya kepada pejabat/operator sesuai perannya.
+- [ ] **Konfigurasi `APP_URL` dan variabel `SMTP_*`** di `.env.local` apabila fitur reset kata sandi mandiri via email (`/<slug-gerbang>/lupa-sandi`) diaktifkan untuk operator.
 - [ ] **Verifikasi akses HTTPS & pengalihan HTTP -> HTTPS** berjalan sempurna dan cookie `sukabumi_session` memiliki flag `HttpOnly`, `Secure`, dan `SameSite=Lax`.
 - [ ] **Amankan izin berkas `.env.local`** (`chmod 600 .env.local`) dan pastikan berkas tidak dapat diakses publik.
 
@@ -457,11 +462,11 @@ pnpm run reset:totp -- <email_super_admin>
 | Gejala / Pesan Galat | Kemungkinan Penyebab | Solusi |
 | :--- | :--- | :--- |
 | **Gagal koneksi PostgreSQL / error SSL (`self-signed certificate` atau `The server does not support SSL`)** | Host remote tanpa SSL atau parameter `sslmode` pada `DATABASE_URL` tidak sesuai konfigurasi server DB. | Jika DB internal tidak memakai SSL, tambahkan `?sslmode=disable` pada `DATABASE_URL`. Untuk DB lokal di VPS yang sama, gunakan `DB_HOST=localhost` agar SSL otomatis nonaktif. |
-| **Login selalu kembali ke halaman `/login` tanpa pesan error di server produksi** | Akses masih menggunakan HTTP (bukan HTTPS) sementara `NODE_ENV=production` menetapkan flag cookie `Secure`. | Aktifkan HTTPS pada Nginx dan pastikan header `X-Forwarded-Proto $scheme` diteruskan ke Next.js. |
+| **Login selalu gagal masuk dashboard atau `/admin` menampilkan 404 setelah submit di server produksi** | Akses masih menggunakan HTTP (bukan HTTPS) sementara `NODE_ENV=production` menetapkan flag cookie `Secure`, sehingga browser tidak menyimpan cookie `sukabumi_session`. | Aktifkan HTTPS pada Nginx dan pastikan header `X-Forwarded-Proto $scheme` diteruskan ke Next.js. |
 | **Gambar / lampiran muncul `404 Not Found` di Linux VPS padahal tampil di lokal** | Sistem berkas Linux bersifat *case-sensitive* (membedakan huruf besar/kecil pada nama berkas di `public/images/` atau `public/uploads/`), atau folder upload belum disalin/dipasang. | Samakan persis kapitalisasi nama berkas dengan URL di database/kode, dan pastikan direktori `public/uploads/` serta `public/wp-content/uploads/` ada di server. |
 | **Unggah gambar atau PDF gagal (`EACCES: permission denied` atau HTTP `413 Request Entity Too Large`)** | User PM2 tidak memiliki izin tulis ke `public/uploads/`, atau batas unggahan Nginx masih default (`1M`). | Jalankan `chown -R <user_pm2> public/uploads && chmod -R 755 public/uploads`, serta pastikan `client_max_body_size 26M;` sudah diterapkan pada konfigurasi Nginx lalu `systemctl reload nginx`. |
 | **Login ditolak dengan pesan *"Terlalu banyak percobaan gagal..."*** | *Rate limiter* aktif setelah 5 percobaan gagal dalam jendela waktu 15 menit untuk kombinasi IP + email. | Tunggu 15 menit hingga jendela *rate limit* berakhir, atau jika mendesak (misalnya konfigurasi header proxy baru diperbaiki), lakukan `pm2 restart portal-sukabumi` dan pastikan Nginx meneruskan `X-Forwarded-For` serta `X-Real-IP`. |
 | **Error `relation "public.pengumuman" does not exist`** | Migrasi tabel pengumuman belum dijalankan pada database target. | Jalankan `psql "$DATABASE_URL" -f migrations/006_create_pengumuman_table.sql` dari direktori root proyek. |
 | **Gagal mengaktifkan atau memverifikasi TOTP dengan error `TOTP_ENCRYPTION_KEY wajib diisi dengan 64 karakter hex`** | Variabel `TOTP_ENCRYPTION_KEY` belum diisi atau panjangnya bukan 64 karakter heksadesimal (32 byte). | Buat kunci acak dengan `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`, simpan ke `.env.local`, lalu jalankan `pm2 restart portal-sukabumi`. |
-| **Email reset kata sandi (`/lupa-sandi`) tidak masuk ke kotak masuk pengguna** | Variabel `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, atau `APP_URL` belum dikonfigurasi, atau port SMTP diblokir firewall VPS. | Periksa seluruh konfigurasi `SMTP_*` dan `APP_URL` di `.env.local`, pastikan port `587`/`465` diizinkan keluar dari server, lalu periksa log PM2 (`pm2 logs portal-sukabumi`). Pada mode development lokal tanpa SMTP, tautan reset dicetak di terminal server. |
+| **Email reset kata sandi (`/<slug-gerbang>/lupa-sandi`) tidak masuk ke kotak masuk pengguna** | Variabel `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, atau `APP_URL` belum dikonfigurasi, atau port SMTP diblokir firewall VPS, atau pengguna mengajukan reset melalui gerbang peran yang tidak sesuai dengan peran akunnya. | Periksa seluruh konfigurasi `SMTP_*` dan `APP_URL` di `.env.local`, pastikan pengguna membuka `/<slug-gerbang>/lupa-sandi` sesuai perannya, pastikan port `587`/`465` diizinkan keluar dari server, lalu periksa log PM2 (`pm2 logs portal-sukabumi`). Pada mode development lokal tanpa SMTP, tautan reset dicetak di terminal server. |
 | **Skrip `pnpm run seed:users` / `reset:superadmin` / `reset:totp` gagal dengan error flag `--experimental-strip-types`** | Versi Node.js di server masih di bawah `22.6.0` (misalnya Node 18 atau 20). | Mutakhirkan runtime server ke **Node.js 22 LTS** atau **Node.js 24 LTS**. |

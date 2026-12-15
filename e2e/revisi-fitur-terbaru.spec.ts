@@ -2,6 +2,10 @@ import fs from 'fs'
 import path from 'path'
 import pg from 'pg'
 import { test, expect } from '@playwright/test'
+import {
+  escapeRegExp,
+  getRoleLoginPath,
+} from './helpers/auth-gateways'
 
 const { Pool } = pg
 
@@ -151,9 +155,9 @@ test.describe('1. Login Rate Limit Countdown', () => {
   }) => {
     const uniqueEmail = `ratelimit-test-${Date.now()}@sukabumikota.go.id`
 
-    await page.goto('/login')
+    await page.goto(getRoleLoginPath('SUPER_ADMIN'))
     await expect(
-      page.getByRole('heading', { name: 'Masuk Portal Pengelola' })
+      page.getByRole('heading', { name: 'Masuk Portal Super Admin' })
     ).toBeVisible()
 
     const emailInput = page.locator('#login-email')
@@ -569,8 +573,10 @@ test.describe('4. Super Admin Utama vs Super Admin 2 & Konfirmasi Sandi', () => 
     await cleanupSecondarySuperAdmin()
 
     try {
+      const superAdminLoginPath = getRoleLoginPath('SUPER_ADMIN')
+
       // Login sebagai Super Admin Utama
-      await page.goto('/login')
+      await page.goto(superAdminLoginPath)
       await page.locator('#login-email').fill('superadmin@sukabumikota.go.id')
       await page.locator('#login-password').fill('AdminSukabumi123!')
       await page.getByRole('button', { name: 'Masuk ke Portal' }).click()
@@ -647,7 +653,10 @@ test.describe('4. Super Admin Utama vs Super Admin 2 & Konfirmasi Sandi', () => 
       // Keluar dari Super Admin Utama dan masuk sebagai Super Admin 2
       await page.locator('aside button[aria-haspopup="menu"]').click()
       await page.getByRole('menuitem', { name: 'Keluar' }).click()
-      await expect(page).toHaveURL(/\/login(\?.*)?$/)
+      await page.getByRole('button', { name: 'Ya, Keluar' }).click()
+      await expect(page).toHaveURL(
+        new RegExp(`${escapeRegExp(superAdminLoginPath)}(\\?.*)?$`)
+      )
 
       await page.locator('#login-email').fill(secondarySuperAdminEmail)
       await page.locator('#login-password').fill('SandiCadangan123!')

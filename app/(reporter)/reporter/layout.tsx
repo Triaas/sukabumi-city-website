@@ -1,4 +1,4 @@
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { getCurrentUser } from '@/lib/auth';
 import ReporterShell from './ReporterShell';
 
@@ -9,7 +9,7 @@ export default async function ReporterLayout({
 }) {
   const user = await getCurrentUser();
   if (!user) {
-    redirect('/login');
+    notFound();
   }
 
   if (user.mustChangePassword || user.isPasswordExpired) {

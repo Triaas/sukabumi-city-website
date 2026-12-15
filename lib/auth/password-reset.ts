@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { headers } from 'next/headers';
 import pool from '@/lib/db/pool';
+import type { UserRole } from './types';
 
 export const PASSWORD_RESET_TOKEN_EXPIRY_MINUTES = 30;
 export const RAW_RESET_TOKEN_HEX_REGEX = /^[0-9a-f]{64}$/i;
@@ -90,6 +91,7 @@ export type ResetTokenValidationResult =
       userId: number;
       email: string;
       name: string;
+      role: UserRole;
     }
   | {
       valid: false;
@@ -115,6 +117,7 @@ export async function validatePasswordResetToken(
     used_at: Date | string | null;
     email: string;
     name: string;
+    role: UserRole;
     is_active: boolean;
   }>(
     `SELECT
@@ -123,6 +126,7 @@ export async function validatePasswordResetToken(
        t.used_at,
        u.email,
        u.name,
+       u.role,
        u.is_active
      FROM public.password_reset_tokens t
      INNER JOIN public.users u ON u.id = t.user_id
@@ -151,5 +155,6 @@ export async function validatePasswordResetToken(
     userId: Number(row.user_id),
     email: row.email,
     name: row.name,
+    role: row.role,
   };
 }

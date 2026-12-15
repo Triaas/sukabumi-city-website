@@ -45,6 +45,7 @@ interface UsersClientProps {
   currentUserIsPrimary: boolean;
   currentUserTotpEnabled: boolean;
   initialStepUpValidUntil: string | null;
+  loginGatewayPaths: Record<UserRole, string>;
 }
 
 type RoleFilterValue = 'ALL' | UserRole;
@@ -60,6 +61,7 @@ interface CreatedCredentialsSummary {
 interface ResetCredentialsSummary {
   name: string;
   email: string;
+  role: UserRole;
   temporaryPassword: string;
 }
 
@@ -132,6 +134,7 @@ export default function UsersClient({
   currentUserIsPrimary,
   currentUserTotpEnabled,
   initialStepUpValidUntil,
+  loginGatewayPaths,
 }: UsersClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -536,18 +539,28 @@ export default function UsersClient({
     setTogglingTarget({ user, nextIsActive: !user.isActive });
   };
 
+  const getLoginUrlForRole = (role: UserRole): string => {
+    const path = loginGatewayPaths[role];
+    return typeof window !== 'undefined'
+      ? `${window.location.origin}${path}`
+      : path;
+  };
+
   const handleCopyCredentials = async (
-    info: { email: string; temporaryPassword: string; name: string },
+    info: {
+      email: string;
+      role: UserRole;
+      temporaryPassword: string;
+      name: string;
+    },
     source: 'create' | 'reset'
   ) => {
-    const loginUrl =
-      typeof window !== 'undefined'
-        ? `${window.location.origin}/login`
-        : '/login';
+    const loginUrl = getLoginUrlForRole(info.role);
 
     const formattedText = [
       'Informasi Akses Portal Pemerintah Kota Sukabumi',
       `Nama: ${info.name}`,
+      `Peran: ${ROLE_LABELS[info.role]}`,
       `URL Login: ${loginUrl}`,
       `Email: ${info.email}`,
       `Kata Sandi Sementara: ${info.temporaryPassword}`,
@@ -876,6 +889,7 @@ export default function UsersClient({
       setResetSummary({
         name: resettingUser.name,
         email: resettingUser.email,
+        role: resettingUser.role,
         temporaryPassword: resetPassword,
       });
       setToast({
@@ -964,11 +978,6 @@ export default function UsersClient({
       router.refresh();
     });
   };
-
-  const loginUrlDisplay =
-    typeof window !== 'undefined'
-      ? `${window.location.origin}/login`
-      : '/login';
 
   return (
     <div className="space-y-6">
@@ -1665,7 +1674,7 @@ export default function UsersClient({
                       URL Login
                     </span>
                     <span className="font-semibold text-[#172135] break-all">
-                      {loginUrlDisplay}
+                      {getLoginUrlForRole(createdSummary.role)}
                     </span>
                   </div>
                   <div className="flex flex-col sm:flex-row sm:justify-between gap-1">
@@ -2337,7 +2346,7 @@ export default function UsersClient({
                       URL Login
                     </span>
                     <span className="font-semibold text-[#172135] break-all">
-                      {loginUrlDisplay}
+                      {getLoginUrlForRole(resetSummary.role)}
                     </span>
                   </div>
                   <div className="flex flex-col sm:flex-row sm:justify-between gap-1">

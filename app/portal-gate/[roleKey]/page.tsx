@@ -1,43 +1,89 @@
 import type { Metadata } from 'next';
+import { headers } from 'next/headers';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { getCurrentUser, resolveSafeRedirectPath } from '@/lib/auth';
-import LoginForm, { type DevQuickAccount } from './LoginForm';
+import { notFound, redirect } from 'next/navigation';
+import {
+  GATEWAY_ROLE_HEADER,
+  GATEWAY_VERIFIED_HEADER,
+  ROLE_GATEWAY_CONFIG,
+  getCurrentUser,
+  getForgotPasswordGatewayPath,
+  resolveRoleByInternalKey,
+  resolveSafeRedirectPath,
+  type UserRole,
+} from '@/lib/auth';
+import LoginForm, { type DevQuickAccount } from '../_components/LoginForm';
 
 export const dynamic = 'force-dynamic';
 
-const DEV_TEST_ACCOUNTS: DevQuickAccount[] = [
-  {
+const DEV_TEST_ACCOUNTS: Record<UserRole, DevQuickAccount> = {
+  SUPER_ADMIN: {
     label: 'Super Admin',
     email: 'superadmin@sukabumikota.go.id',
     password: 'AdminSukabumi123!',
   },
-  {
+  ADMIN_BERITA: {
     label: 'Admin Berita',
     email: 'adminberita@sukabumikota.go.id',
     password: 'BeritaSukabumi123!',
   },
-  {
+  REPORTER: {
     label: 'Reporter',
     email: 'reporter@sukabumikota.go.id',
     password: 'ReporterSukabumi123!',
   },
-];
-
-export const metadata: Metadata = {
-  title: 'Masuk Portal Pengelola | Pemerintah Kota Sukabumi',
-  description:
-    'Halaman autentikasi pengelola internal Portal Resmi Pemerintah Kota Sukabumi.',
 };
 
-interface LoginPageProps {
+interface RoleLoginPageProps {
+  params: Promise<{ roleKey: string }>;
   searchParams?: Promise<{
     next?: string;
     reset?: string;
   }>;
 }
 
-export default async function LoginPage({ searchParams }: LoginPageProps) {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ roleKey: string }>;
+}): Promise<Metadata> {
+  const { roleKey } = await params;
+  const role = resolveRoleByInternalKey(roleKey);
+
+  if (!role) {
+    return {
+      title: 'Halaman Tidak Ditemukan | Pemerintah Kota Sukabumi',
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const config = ROLE_GATEWAY_CONFIG[role];
+  return {
+    title: `${config.heading} | Pemerintah Kota Sukabumi`,
+    description: config.description,
+    robots: { index: false, follow: false },
+  };
+}
+
+export default async function RoleLoginPage({
+  params,
+  searchParams,
+}: RoleLoginPageProps) {
+  const { roleKey } = await params;
+  const role = resolveRoleByInternalKey(roleKey);
+  if (!role) {
+    notFound();
+  }
+
+  // Pastikan permintaan masuk melalui rewrite proxy.ts dari slug gerbang rahasia.
+  const reqHeaders = await headers();
+  if (
+    reqHeaders.get(GATEWAY_VERIFIED_HEADER) !== '1' ||
+    reqHeaders.get(GATEWAY_ROLE_HEADER) !== role
+  ) {
+    notFound();
+  }
+
   const resolvedParams = searchParams ? await searchParams : {};
   const nextPath = resolvedParams.next?.trim() || '';
   const isResetSuccess = resolvedParams.reset === 'success';
@@ -50,6 +96,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
     redirect(resolveSafeRedirectPath(nextPath, currentUser.role));
   }
 
+  const gatewayConfig = ROLE_GATEWAY_CONFIG[role];
   const isDevelopment = process.env.NODE_ENV === 'development';
 
   return (
@@ -73,15 +120,16 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
                   Pemerintah Kota Sukabumi
                 </p>
                 <h1 className="text-xl sm:text-2xl font-bold text-[#172135] tracking-tight leading-snug">
-                  Masuk Portal Pengelola
+                  {gatewayConfig.heading}
                 </h1>
               </div>
             </div>
 
             <LoginForm
               nextPath={nextPath}
+              forgotPasswordPath={getForgotPasswordGatewayPath(role)}
               isDevelopment={isDevelopment}
-              devAccounts={isDevelopment ? DEV_TEST_ACCOUNTS : []}
+              devAccount={isDevelopment ? DEV_TEST_ACCOUNTS[role] : null}
               resetSuccess={isResetSuccess}
             />
           </div>

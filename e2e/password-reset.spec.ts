@@ -4,6 +4,11 @@ import path from 'path'
 import bcrypt from 'bcryptjs'
 import pg from 'pg'
 import { test, expect } from '@playwright/test'
+import {
+  escapeRegExp,
+  getRoleForgotPasswordPath,
+  getRoleLoginPath,
+} from './helpers/auth-gateways'
 
 const { Pool } = pg
 const RESET_TEST_EMAIL = 'e2e.reset.tester@sukabumikota.go.id'
@@ -109,12 +114,17 @@ test.describe('Alur Reset Kata Sandi Mandiri', () => {
       }
     })
 
-    // 1. Dari halaman login klik "Lupa kata sandi?"
-    await page.goto('/login')
+    const adminBeritaLoginPath = getRoleLoginPath('ADMIN_BERITA')
+    const adminBeritaForgotPath = getRoleForgotPasswordPath('ADMIN_BERITA')
+
+    // 1. Dari halaman login Admin Berita klik "Lupa kata sandi?"
+    await page.goto(adminBeritaLoginPath)
     const forgotLink = page.getByRole('link', { name: 'Lupa kata sandi?' })
     await expect(forgotLink).toBeVisible()
     await forgotLink.click()
-    await expect(page).toHaveURL(/\/lupa-sandi$/)
+    await expect(page).toHaveURL(
+      new RegExp(`${escapeRegExp(adminBeritaForgotPath)}$`)
+    )
 
     // 2. Validasi form kosong dan format email tidak valid
     await page.getByRole('button', { name: 'Kirim Tautan Atur Ulang' }).click()
@@ -144,13 +154,13 @@ test.describe('Alur Reset Kata Sandi Mandiri', () => {
     )
     expect(tokenRows.rows.length).toBe(1)
 
-    // 4. Token tidak valid atau kosong ditolak dengan tombol ajukan ulang
+    // 4. Token tidak valid atau kosong ditolak tanpa membocorkan gerbang rahasia
     await page.goto('/reset-sandi?token=token-tidak-valid')
     await expect(page.locator('main [role="alert"]')).toContainText(
       'Tautan Tidak Valid'
     )
     await expect(
-      page.getByRole('link', { name: 'Ajukan Tautan Reset Baru' })
+      page.getByRole('link', { name: 'Kembali ke Beranda' })
     ).toBeVisible()
 
     // 5. Siapkan token mentah yang diketahui hash-nya untuk menguji form /reset-sandi
@@ -187,14 +197,16 @@ test.describe('Alur Reset Kata Sandi Mandiri', () => {
       'tidak boleh sama dengan kata sandi yang pernah digunakan'
     )
 
-    // 7. Simpan kata sandi baru yang valid -> redirect ke /login?reset=success
+    // 7. Simpan kata sandi baru yang valid -> redirect ke gerbang Admin Berita?reset=success
     await newPasswordInput.fill(NEW_PASSWORD)
     await page
       .getByLabel('Konfirmasi Kata Sandi Baru', { exact: true })
       .fill(NEW_PASSWORD)
     await page.getByRole('button', { name: 'Simpan Kata Sandi Baru' }).click()
 
-    await expect(page).toHaveURL(/\/login\?reset=success$/)
+    await expect(page).toHaveURL(
+      new RegExp(`${escapeRegExp(adminBeritaLoginPath)}\\?reset=success$`)
+    )
     await expect(page.locator('main [role="status"]')).toContainText(
       'Kata sandi berhasil diperbarui.'
     )
@@ -205,8 +217,8 @@ test.describe('Alur Reset Kata Sandi Mandiri', () => {
       'Tautan Sudah Pernah Digunakan'
     )
 
-    // 9. Login memakai kata sandi baru berhasil masuk ke dashboard
-    await page.goto('/login')
+    // 9. Login memakai kata sandi baru berhasil masuk ke dashboard melalui gerbang Admin Berita
+    await page.goto(adminBeritaLoginPath)
     await page.getByLabel('Alamat Email').fill(RESET_TEST_EMAIL)
     await page.getByLabel('Kata Sandi', { exact: true }).fill(NEW_PASSWORD)
     await page.getByRole('button', { name: 'Masuk ke Portal' }).click()
@@ -215,12 +227,21 @@ test.describe('Alur Reset Kata Sandi Mandiri', () => {
     expect(consoleErrors).toEqual([])
   })
 
-  test('halaman login, lupa-sandi, dan reset-sandi bebas horizontal overflow pada layar ponsel', async ({
+  test('halaman gerbang login, lupa-sandi, reset-sandi, dan 404 bebas horizontal overflow pada layar ponsel', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 })
 
-    for (const route of ['/login', '/lupa-sandi', '/reset-sandi']) {
+    const routes = [
+      getRoleLoginPath('SUPER_ADMIN'),
+      getRoleLoginPath('ADMIN_BERITA'),
+      getRoleLoginPath('REPORTER'),
+      getRoleForgotPasswordPath('ADMIN_BERITA'),
+      '/reset-sandi',
+      '/login',
+    ]
+
+    for (const route of routes) {
       await page.goto(route)
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth > window.innerWidth

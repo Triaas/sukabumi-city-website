@@ -1,7 +1,8 @@
 'use server';
 
 import { revalidatePath } from 'next/cache';
-import { redirect } from 'next/navigation';
+import { headers } from 'next/headers';
+import { notFound, redirect } from 'next/navigation';
 import pool from '@/lib/db/pool';
 import { sendPasswordResetEmail } from '@/lib/email/mailer';
 import {
@@ -45,6 +46,12 @@ import {
   verifyUserTotpCode,
 } from './totp';
 import {
+  GATEWAY_ROLE_HEADER,
+  GATEWAY_VERIFIED_HEADER,
+  getLoginGatewayPath,
+  isValidUserRole,
+} from './gateways';
+import {
   getDefaultDashboardPath,
   resolveSafeRedirectPath,
   type AuthActionResult,
@@ -69,9 +76,26 @@ interface LoginUserRow {
   must_change_password: boolean;
 }
 
+async function resolveTrustedGatewayRole(): Promise<UserRole | null> {
+  const reqHeaders = await headers();
+  if (reqHeaders.get(GATEWAY_VERIFIED_HEADER) !== '1') {
+    return null;
+  }
+  const role = reqHeaders.get(GATEWAY_ROLE_HEADER);
+  return isValidUserRole(role) ? role : null;
+}
+
 export async function loginAction(
   formData: FormData
 ): Promise<AuthActionResult> {
+  const gatewayRole = await resolveTrustedGatewayRole();
+  if (!gatewayRole) {
+    return {
+      success: false,
+      error: GENERIC_LOGIN_ERROR,
+    };
+  }
+
   const email = ((formData.get('email') as string) || '').trim().toLowerCase();
   const password = (formData.get('password') as string) || '';
   const rawRemember = formData.get('remember_me');
@@ -122,7 +146,7 @@ export async function loginAction(
     }
 
     const passwordMatches = await verifyPassword(password, user.password_hash);
-    if (!passwordMatches || !user.is_active) {
+    if (!passwordMatches || !user.is_active || user.role !== gatewayRole) {
       recordFailedAttempt(rateLimitKey);
       return { success: false, error: GENERIC_LOGIN_ERROR };
     }
@@ -277,7 +301,7 @@ export async function forceChangePasswordAction(
 ): Promise<AuthActionResult> {
   const user = await getCurrentUser();
   if (!user) {
-    redirect('/login');
+    notFound();
   }
 
   const currentPassword = (formData.get('current_password') as string) || '';
@@ -308,8 +332,9 @@ export async function forceChangePasswordAction(
 }
 
 export async function logoutAction(): Promise<void> {
+  const user = await getCurrentUser();
   await destroyCurrentSession();
-  redirect('/login');
+  redirect(user ? getLoginGatewayPath(user.role) : '/');
 }
 
 export async function updateOwnProfileAction(
@@ -683,6 +708,15 @@ const RESET_REQUEST_IP_MAX_ATTEMPTS = 15;
 export async function requestPasswordResetAction(
   formData: FormData
 ): Promise<AuthActionResult> {
+  const gatewayRole = await resolveTrustedGatewayRole();
+  if (!gatewayRole) {
+    return {
+      success: false,
+      error:
+        'Permintaan tidak dapat diproses. Silakan buka kembali halaman gerbang masuk sesuai peran akun Anda.',
+    };
+  }
+
   const email = ((formData.get('email') as string) || '').trim().toLowerCase();
 
   if (!email) {
@@ -729,9 +763,10 @@ export async function requestPasswordResetAction(
       id: number;
       name: string;
       email: string;
+      role: UserRole;
       is_active: boolean;
     }>(
-      `SELECT id, name, email, is_active
+      `SELECT id, name, email, role, is_active
        FROM public.users
        WHERE LOWER(email) = LOWER($1)
        LIMIT 1`,
@@ -739,8 +774,8 @@ export async function requestPasswordResetAction(
     );
 
     const user = rows[0];
-    // Selalu kembalikan sukses generik bila email tidak terdaftar agar daftar akun tidak bocor.
-    if (!user || !user.is_active) {
+    // Selalu kembalikan sukses generik bila email tidak terdaftar atau beda peran agar akun tidak bocor.
+    if (!user || !user.is_active || user.role !== gatewayRole) {
       return { success: true };
     }
 
@@ -837,6 +872,7 @@ export async function resetPasswordWithTokenAction(
 
   const tokenHash = hashPasswordResetToken(rawToken);
   const client = await pool.connect();
+  let resetUserRole: UserRole | null = null;
 
   try {
     await client.query('BEGIN');
@@ -846,6 +882,7 @@ export async function resetPasswordWithTokenAction(
       user_id: number;
       expires_at: Date | string;
       used_at: Date | string | null;
+      role: UserRole;
       is_active: boolean;
     }>(
       `SELECT
@@ -853,6 +890,7 @@ export async function resetPasswordWithTokenAction(
          t.user_id,
          t.expires_at,
          t.used_at,
+         u.role,
          u.is_active
        FROM public.password_reset_tokens t
        INNER JOIN public.users u ON u.id = t.user_id
@@ -900,6 +938,7 @@ export async function resetPasswordWithTokenAction(
     }
 
     const userId = Number(tokenRow.user_id);
+    resetUserRole = tokenRow.role;
     const reused = await isPasswordReused(userId, newPassword);
     if (reused) {
       await client.query('ROLLBACK');
@@ -952,5 +991,8 @@ export async function resetPasswordWithTokenAction(
   }
 
   resetRateLimit(rateLimitKey);
-  redirect('/login?reset=success');
+  if (resetUserRole) {
+    redirect(`${getLoginGatewayPath(resetUserRole)}?reset=success`);
+  }
+  redirect('/');
 }

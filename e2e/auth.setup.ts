@@ -1,6 +1,7 @@
 import fs from 'fs'
 import path from 'path'
 import { test as setup, expect } from '@playwright/test'
+import { getRoleLoginPath } from './helpers/auth-gateways'
 
 const authFile = path.join(
   process.cwd(),
@@ -12,9 +13,9 @@ const authFile = path.join(
 setup('authenticate as super admin', async ({ page }) => {
   fs.mkdirSync(path.dirname(authFile), { recursive: true })
 
-  await page.goto('/login')
+  await page.goto(getRoleLoginPath('SUPER_ADMIN'))
   await expect(
-    page.getByRole('heading', { name: 'Masuk Portal Pengelola' })
+    page.getByRole('heading', { name: 'Masuk Portal Super Admin' })
   ).toBeVisible()
 
   await page.locator('#login-email').fill('superadmin@sukabumikota.go.id')

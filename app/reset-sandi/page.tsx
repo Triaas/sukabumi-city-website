@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { validatePasswordResetToken } from '@/lib/auth';
+import { getLoginGatewayPath, validatePasswordResetToken } from '@/lib/auth';
 import ResetPasswordForm from './ResetPasswordForm';
 
 export const dynamic = 'force-dynamic';
@@ -9,6 +9,7 @@ export const metadata: Metadata = {
   title: 'Atur Ulang Kata Sandi | Pemerintah Kota Sukabumi',
   description:
     'Buat kata sandi baru untuk akun pengelola Portal Resmi Pemerintah Kota Sukabumi.',
+  robots: { index: false, follow: false },
 };
 
 interface ResetPasswordPageProps {
@@ -93,19 +94,18 @@ export default async function ResetPasswordPage({
                   );
                 })()}
 
-                <div className="space-y-2.5">
-                  <Link
-                    href="/lupa-sandi"
-                    className="w-full min-h-[46px] rounded-xl bg-[#12803d] hover:bg-[#0e6b32] active:bg-[#0b5628] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] focus-visible:ring-offset-2 motion-reduce:transition-none"
-                  >
-                    Ajukan Tautan Reset Baru
-                  </Link>
+                <div className="space-y-3">
+                  <p className="text-xs sm:text-sm text-[#566276] leading-relaxed">
+                    Untuk mengajukan tautan reset baru, buka kembali alamat
+                    gerbang masuk sesuai peran akun Anda lalu pilih Lupa kata
+                    sandi.
+                  </p>
 
                   <Link
-                    href="/login"
-                    className="w-full min-h-[44px] rounded-xl border border-slate-300 bg-white hover:bg-slate-100 hover:border-slate-400 active:bg-slate-200/70 px-4 py-2 text-xs sm:text-sm font-semibold text-[#172135] transition-colors flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] focus-visible:ring-offset-2 motion-reduce:transition-none"
+                    href="/"
+                    className="w-full min-h-[46px] rounded-xl bg-[#12803d] hover:bg-[#0e6b32] active:bg-[#0b5628] px-5 py-2.5 text-sm font-semibold text-white shadow-xs transition-colors flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] focus-visible:ring-offset-2 motion-reduce:transition-none"
                   >
-                    Kembali ke Halaman Masuk
+                    Kembali ke Beranda
                   </Link>
                 </div>
               </div>
@@ -116,7 +116,7 @@ export default async function ResetPasswordPage({
         {validation.valid && (
           <div className="mt-4 flex justify-center">
             <Link
-              href="/login"
+              href={getLoginGatewayPath(validation.role)}
               className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-semibold text-[#566276] hover:text-[#172135] hover:bg-slate-200/60 active:bg-slate-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] focus-visible:ring-offset-2 motion-reduce:transition-none"
             >
               Batal dan Kembali ke Halaman Masuk
