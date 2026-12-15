@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getCurrentUser, requireRole } from '@/lib/auth';
+import { getCurrentUser, requireRole, type UserRole } from '@/lib/auth';
 import {
   MAX_IMAGE_FILE_SIZE_BYTES,
   isUploadValidationError,
@@ -7,7 +7,11 @@ import {
 } from '@/lib/upload';
 
 const MAX_MULTIPART_CONTENT_LENGTH = MAX_IMAGE_FILE_SIZE_BYTES + 256 * 1024;
-const ALLOWED_UPLOAD_ROLES = ['SUPER_ADMIN', 'ADMIN_BERITA', 'REPORTER'] as const;
+const ALLOWED_UPLOAD_ROLES: readonly UserRole[] = [
+  'SUPER_ADMIN',
+  'ADMIN_BERITA',
+  'REPORTER',
+];
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();

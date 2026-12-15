@@ -10,7 +10,7 @@ export type { TransparansiItem };
 export const dynamic = 'force-dynamic';
 
 export default async function AdminTransparansiPage() {
-  await requireRole(['SUPER_ADMIN']);
+  await requireRole(['SUPER_ADMIN', 'ADMIN_PENGUMUMAN']);
   const initialData = await getTransparansiList();
 
   return <TransparansiClient initialData={initialData} />;

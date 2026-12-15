@@ -169,7 +169,7 @@ function revalidateTransparansiPaths() {
 }
 
 export async function getTransparansiList(): Promise<TransparansiItem[]> {
-  await requireRole(['SUPER_ADMIN']);
+  await requireRole(['SUPER_ADMIN', 'ADMIN_PENGUMUMAN']);
   try {
     await ensureTransparansiTable();
     const result = await pool.query<TransparansiRow>(
@@ -222,7 +222,7 @@ export async function getTransparansiList(): Promise<TransparansiItem[]> {
 export async function createTransparansiAction(
   formData: FormData
 ): Promise<TransparansiMutationResult> {
-  await requireRole(['SUPER_ADMIN']);
+  await requireRole(['SUPER_ADMIN', 'ADMIN_PENGUMUMAN']);
   try {
     await ensureTransparansiTable();
 
@@ -336,7 +336,7 @@ export async function updateTransparansiAction(
   idOrFormData: number | string | FormData,
   maybeFormData?: FormData
 ): Promise<TransparansiMutationResult> {
-  await requireRole(['SUPER_ADMIN']);
+  await requireRole(['SUPER_ADMIN', 'ADMIN_PENGUMUMAN']);
   try {
     await ensureTransparansiTable();
 
@@ -485,7 +485,7 @@ export async function updateTransparansiAction(
 export async function deleteTransparansiAction(
   id: number | string
 ): Promise<TransparansiMutationResult> {
-  await requireRole(['SUPER_ADMIN']);
+  await requireRole(['SUPER_ADMIN', 'ADMIN_PENGUMUMAN']);
   try {
     const numericId = Number(id);
     if (!Number.isFinite(numericId) || numericId <= 0) {
@@ -527,7 +527,7 @@ export async function deleteTransparansiAction(
 export async function unpublishTransparansiAction(
   id: number | string
 ): Promise<TransparansiMutationResult> {
-  await requireRole(['SUPER_ADMIN']);
+  await requireRole(['SUPER_ADMIN', 'ADMIN_PENGUMUMAN']);
   try {
     const numericId = Number(id);
     if (!Number.isFinite(numericId) || numericId <= 0) {

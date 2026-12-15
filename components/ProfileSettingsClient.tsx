@@ -38,6 +38,7 @@ const MAX_AVATAR_SIZE_BYTES = 5 * 1024 * 1024;
 function getRoleDisplayLabel(role: UserRole): string {
   if (role === 'SUPER_ADMIN') return 'Super Admin';
   if (role === 'ADMIN_BERITA') return 'Admin Berita';
+  if (role === 'ADMIN_PENGUMUMAN') return 'Admin Pengumuman';
   return 'Reporter';
 }
 

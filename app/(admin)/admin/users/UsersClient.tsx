@@ -68,6 +68,7 @@ interface ResetCredentialsSummary {
 const ROLE_LABELS: Record<UserRole, string> = {
   SUPER_ADMIN: 'Super Admin',
   ADMIN_BERITA: 'Admin Berita',
+  ADMIN_PENGUMUMAN: 'Admin Pengumuman',
   REPORTER: 'Reporter',
 };
 
@@ -124,6 +125,9 @@ function getRoleBadgeClasses(role: UserRole): string {
   }
   if (role === 'ADMIN_BERITA') {
     return 'bg-blue-50 border-blue-200 text-blue-900';
+  }
+  if (role === 'ADMIN_PENGUMUMAN') {
+    return 'bg-amber-50 border-amber-200 text-amber-900';
   }
   return 'bg-slate-100 border-slate-300 text-[#172135]';
 }
@@ -371,6 +375,7 @@ export default function UsersClient({
     let inactiveCount = 0;
     let superAdminCount = 0;
     let adminBeritaCount = 0;
+    let adminPengumumanCount = 0;
     let reporterCount = 0;
 
     for (const u of users) {
@@ -379,6 +384,7 @@ export default function UsersClient({
 
       if (u.role === 'SUPER_ADMIN') superAdminCount += 1;
       else if (u.role === 'ADMIN_BERITA') adminBeritaCount += 1;
+      else if (u.role === 'ADMIN_PENGUMUMAN') adminPengumumanCount += 1;
       else reporterCount += 1;
     }
 
@@ -388,6 +394,7 @@ export default function UsersClient({
       inactive: inactiveCount,
       superAdmin: superAdminCount,
       adminBerita: adminBeritaCount,
+      adminPengumuman: adminPengumumanCount,
       reporter: reporterCount,
     };
   }, [users]);
@@ -438,6 +445,7 @@ export default function UsersClient({
     { label: 'Semua Jabatan', value: 'ALL' },
     { label: 'Super Admin', value: 'SUPER_ADMIN' },
     { label: 'Admin Berita', value: 'ADMIN_BERITA' },
+    { label: 'Admin Pengumuman', value: 'ADMIN_PENGUMUMAN' },
     { label: 'Reporter', value: 'REPORTER' },
   ];
 
@@ -457,6 +465,7 @@ export default function UsersClient({
   const createRoleOptions: { label: string; value: UserRole }[] = [
     { label: 'Reporter', value: 'REPORTER' },
     { label: 'Admin Berita', value: 'ADMIN_BERITA' },
+    { label: 'Admin Pengumuman', value: 'ADMIN_PENGUMUMAN' },
     ...(currentUserIsPrimary
       ? [{ label: 'Super Admin', value: 'SUPER_ADMIN' as UserRole }]
       : []),
@@ -2170,6 +2179,7 @@ export default function UsersClient({
                   >
                     <option value="REPORTER">Reporter</option>
                     <option value="ADMIN_BERITA">Admin Berita</option>
+                    <option value="ADMIN_PENGUMUMAN">Admin Pengumuman</option>
                     {(currentUserIsPrimary ||
                       editingUser.id === currentUserId ||
                       editingUser.role === 'SUPER_ADMIN') && (

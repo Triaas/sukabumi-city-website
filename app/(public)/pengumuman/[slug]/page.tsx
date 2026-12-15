@@ -85,7 +85,7 @@ export default async function AnnouncementDetailPage({
       user &&
         !user.mustChangePassword &&
         !user.isPasswordExpired &&
-        user.role === 'SUPER_ADMIN'
+        (user.role === 'SUPER_ADMIN' || user.role === 'ADMIN_PENGUMUMAN')
     )
   }
 
@@ -132,9 +132,34 @@ export default async function AnnouncementDetailPage({
   }
 
   // 3. Bersihkan teks shortcode dari konten agar tidak muncul di layar
-  const cleanContent = sanitizeRichTextHtml(
-    announcement.content.replace(shortcodeRegex, '')
-  )
+  let rawCleanContent = announcement.content.replace(shortcodeRegex, '')
+
+  // 4. Tentukan nama & foto profil penulis:
+  //    CMS memakai akun pembuat (public.users); arsip lama (wp_posts) cek regex Penulis/Reporter -> wp_users -> fallback instansi.
+  let authorName = announcement.authorName || 'Diskominfo Kota Sukabumi'
+  const authorAvatarUrl = cmsAnnouncement ? announcement.authorAvatarUrl || null : null
+
+  if (!cmsAnnouncement) {
+    const authorRegex = /(?:Reporter|Penulis)\s*:\s*([A-Za-z\s'.,]+)/i
+    const authorMatch = rawCleanContent.match(authorRegex)
+    if (authorMatch && authorMatch[1]) {
+      const extractedName = authorMatch[1].trim()
+      if (extractedName) {
+        authorName = extractedName
+        const pRegex = new RegExp(
+          `<p>(?:<strong>|<b>|<em>|<i>|\\s)*(?:Reporter|Penulis)\\s*:\\s*${extractedName.replace(/\s+/g, '\\s*')}(?:<\\/strong>|<\\/b>|<\\/em>|<\\/i>|\\s)*<\\/p>`,
+          'i'
+        )
+        if (pRegex.test(rawCleanContent)) {
+          rawCleanContent = rawCleanContent.replace(pRegex, '')
+        } else {
+          rawCleanContent = rawCleanContent.replace(authorRegex, '')
+        }
+      }
+    }
+  }
+
+  const cleanContent = sanitizeRichTextHtml(rawCleanContent)
 
   return (
     <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
@@ -207,6 +232,31 @@ export default async function AnnouncementDetailPage({
                   />
                 </div>
               )}
+
+              {/* Kartu Penulis */}
+              <div className="mt-8 bg-slate-50 rounded-xl p-4 md:p-5 border border-slate-100 flex flex-col w-full sm:w-fit">
+                <h3 className="text-sm font-bold text-[#1d293d] mb-3">Penulis</h3>
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 rounded-full bg-slate-300 flex items-center justify-center overflow-hidden shrink-0 border border-slate-200">
+                    {authorAvatarUrl ? (
+                      <img
+                        src={authorAvatarUrl}
+                        alt={`Foto profil ${authorName}`}
+                        width={48}
+                        height={48}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <User size={24} className="text-white" aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="font-bold text-[#159447] text-base">
+                      {authorName}
+                    </span>
+                  </div>
+                </div>
+              </div>
 
             </div>
           </div>

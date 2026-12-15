@@ -52,7 +52,12 @@ interface UserRow {
   article_count?: number | string;
 }
 
-const VALID_ROLES: UserRole[] = ['SUPER_ADMIN', 'ADMIN_BERITA', 'REPORTER'];
+const VALID_ROLES: UserRole[] = [
+  'SUPER_ADMIN',
+  'ADMIN_BERITA',
+  'ADMIN_PENGUMUMAN',
+  'REPORTER',
+];
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function toIsoTimestamp(value: Date | string): string {

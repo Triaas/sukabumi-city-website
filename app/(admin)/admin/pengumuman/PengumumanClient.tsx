@@ -145,11 +145,15 @@ function formatTimeWithWib(timeStr: string): string {
 interface PengumumanClientProps {
     initialData: PengumumanItem[]
     currentUserName: string
+    currentUserRoleLabel?: string
+    currentUserAvatarUrl?: string | null
 }
 
 export default function PengumumanClient({
     initialData,
     currentUserName,
+    currentUserRoleLabel = 'Super Admin',
+    currentUserAvatarUrl = null,
 }: PengumumanClientProps) {
     const router = useRouter()
     const [isPending, startTransition] = useTransition()
@@ -204,7 +208,8 @@ export default function PengumumanClient({
         publishDate: '',
         publishTime: '',
         authorName: currentUserName,
-        authorRole: 'Super Admin',
+        authorRole: currentUserRoleLabel,
+        authorAvatarUrl: currentUserAvatarUrl as string | null,
         status: 'Diterbitkan' as PengumumanItem['status'],
         attachment: null as string | null,
         thumbnailUrl: null as string | null,
@@ -467,7 +472,8 @@ export default function PengumumanClient({
             publishDate: now.date,
             publishTime: now.time,
             authorName: currentUserName,
-            authorRole: 'Super Admin',
+            authorRole: currentUserRoleLabel,
+            authorAvatarUrl: currentUserAvatarUrl,
             status: 'Diterbitkan',
             attachment: null,
             thumbnailUrl: null,
@@ -516,7 +522,8 @@ export default function PengumumanClient({
             publishDate: dateInput,
             publishTime: timeInput,
             authorName: item.author.name || currentUserName,
-            authorRole: item.author.role || 'Super Admin',
+            authorRole: item.author.role || currentUserRoleLabel,
+            authorAvatarUrl: item.author.avatarUrl ?? null,
             status: item.status,
             attachment: initialAttachment,
             thumbnailUrl: initialThumbnailUrl,
@@ -1305,6 +1312,11 @@ export default function PengumumanClient({
                                                     <p className="font-bold text-[#172135] text-xs truncate">
                                                         {item.author.name}
                                                     </p>
+                                                    {item.author.role && (
+                                                        <p className="text-[11px] text-[#566276] mt-0.5 truncate">
+                                                            {item.author.role}
+                                                        </p>
+                                                    )}
                                                 </div>
                                             </div>
                                         </td>
@@ -1815,9 +1827,19 @@ export default function PengumumanClient({
                                     Penulis / Admin
                                 </label>
                                 <div className="flex items-center gap-3 px-3.5 py-3 bg-[#f8fafc] border border-slate-200 rounded-xl">
-                                    <div className="w-8 h-8 rounded-full bg-[#dcfce7] text-[#16a34a] flex items-center justify-center shrink-0">
-                                        <User size={16} />
-                                    </div>
+                                    {formData.authorAvatarUrl ? (
+                                        <img
+                                            src={formData.authorAvatarUrl}
+                                            alt={`Foto profil ${formData.authorName || currentUserName}`}
+                                            width={32}
+                                            height={32}
+                                            className="w-8 h-8 rounded-full object-cover shrink-0 border border-slate-200"
+                                        />
+                                    ) : (
+                                        <div className="w-8 h-8 rounded-full bg-[#dcfce7] text-[#16a34a] flex items-center justify-center shrink-0">
+                                            <User size={16} aria-hidden="true" />
+                                        </div>
+                                    )}
                                     <div className="flex-1 min-w-0">
                                         <p className="text-xs font-bold text-[#172135] truncate">
                                             {formData.authorName ||
@@ -2277,9 +2299,19 @@ export default function PengumumanClient({
                                     Penulis / Admin
                                 </label>
                                 <div className="flex items-center gap-3 px-3.5 py-3 bg-[#f8fafc] border border-slate-200 rounded-xl">
-                                    <div className="w-8 h-8 rounded-full bg-[#dcfce7] text-[#16a34a] flex items-center justify-center shrink-0">
-                                        <User size={16} />
-                                    </div>
+                                    {formData.authorAvatarUrl ? (
+                                        <img
+                                            src={formData.authorAvatarUrl}
+                                            alt={`Foto profil ${formData.authorName || currentUserName}`}
+                                            width={32}
+                                            height={32}
+                                            className="w-8 h-8 rounded-full object-cover shrink-0 border border-slate-200"
+                                        />
+                                    ) : (
+                                        <div className="w-8 h-8 rounded-full bg-[#dcfce7] text-[#16a34a] flex items-center justify-center shrink-0">
+                                            <User size={16} aria-hidden="true" />
+                                        </div>
+                                    )}
                                     <div className="flex-1 min-w-0">
                                         <p className="text-xs font-bold text-[#172135] truncate">
                                             {formData.authorName ||

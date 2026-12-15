@@ -75,6 +75,7 @@ const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp
 function getRolePositionLabel(role?: UserRole): string {
     if (role === 'SUPER_ADMIN') return 'Super Admin'
     if (role === 'ADMIN_BERITA') return 'Admin Berita'
+    if (role === 'ADMIN_PENGUMUMAN') return 'Admin Pengumuman'
     return 'Reporter'
 }
 

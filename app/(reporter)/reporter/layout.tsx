@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { notFound, redirect } from 'next/navigation';
-import { getCurrentUser } from '@/lib/auth';
+import { getCurrentUser, getRoleFallbackPath } from '@/lib/auth';
 import ReporterShell from './ReporterShell';
 
 export const metadata: Metadata = {
@@ -21,8 +21,8 @@ export default async function ReporterLayout({
     redirect('/ganti-sandi-wajib');
   }
 
-  if (user.role === 'ADMIN_BERITA') {
-    redirect('/admin/berita');
+  if (user.role !== 'REPORTER' && user.role !== 'SUPER_ADMIN') {
+    redirect(getRoleFallbackPath(user.role));
   }
 
   return (

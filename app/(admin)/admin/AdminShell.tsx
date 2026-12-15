@@ -24,28 +24,58 @@ export interface AdminShellUser {
   id: number;
   name: string;
   email: string;
-  role: Extract<UserRole, 'SUPER_ADMIN' | 'ADMIN_BERITA'>;
+  role: Extract<UserRole, 'SUPER_ADMIN' | 'ADMIN_BERITA' | 'ADMIN_PENGUMUMAN'>;
   avatarUrl: string | null;
 }
 
-const menuItems = [
-  { name: 'Dashboard', href: '/admin', icon: LayoutDashboard, superAdminOnly: false },
-  { name: 'Berita', href: '/admin/berita', icon: Newspaper, superAdminOnly: false },
-  { name: 'Pengumuman', href: '/admin/pengumuman', icon: Megaphone, superAdminOnly: true },
+const menuItems: {
+  name: string;
+  href: string;
+  icon: typeof LayoutDashboard;
+  allowedRoles: readonly AdminShellUser['role'][];
+}[] = [
+  {
+    name: 'Dashboard',
+    href: '/admin',
+    icon: LayoutDashboard,
+    allowedRoles: ['SUPER_ADMIN', 'ADMIN_BERITA'],
+  },
+  {
+    name: 'Berita',
+    href: '/admin/berita',
+    icon: Newspaper,
+    allowedRoles: ['SUPER_ADMIN', 'ADMIN_BERITA'],
+  },
+  {
+    name: 'Pengumuman',
+    href: '/admin/pengumuman',
+    icon: Megaphone,
+    allowedRoles: ['SUPER_ADMIN', 'ADMIN_PENGUMUMAN'],
+  },
   {
     name: 'Transparansi Dokumen',
     href: '/admin/transparansi',
     icon: FileText,
-    superAdminOnly: true,
+    allowedRoles: ['SUPER_ADMIN', 'ADMIN_PENGUMUMAN'],
   },
-  { name: 'Banner Beranda', href: '/admin/banner', icon: MonitorPlay, superAdminOnly: true },
+  {
+    name: 'Banner Beranda',
+    href: '/admin/banner',
+    icon: MonitorPlay,
+    allowedRoles: ['SUPER_ADMIN'],
+  },
   {
     name: 'Pengaturan Beranda',
     href: '/admin/pengaturan',
     icon: SlidersHorizontal,
-    superAdminOnly: true,
+    allowedRoles: ['SUPER_ADMIN'],
   },
-  { name: 'Manajemen User', href: '/admin/users', icon: Users, superAdminOnly: true },
+  {
+    name: 'Manajemen User',
+    href: '/admin/users',
+    icon: Users,
+    allowedRoles: ['SUPER_ADMIN'],
+  },
 ];
 
 export default function AdminShell({
@@ -85,12 +115,16 @@ export default function AdminShell({
     };
   }, []);
 
-  const filteredMenuItems = menuItems.filter(
-    (item) => user.role === 'SUPER_ADMIN' || !item.superAdminOnly
+  const filteredMenuItems = menuItems.filter((item) =>
+    item.allowedRoles.includes(user.role)
   );
 
   const roleLabel =
-    user.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Admin Berita';
+    user.role === 'SUPER_ADMIN'
+      ? 'Super Admin'
+      : user.role === 'ADMIN_PENGUMUMAN'
+        ? 'Admin Pengumuman'
+        : 'Admin Berita';
 
   return (
     <div

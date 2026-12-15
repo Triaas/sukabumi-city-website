@@ -75,7 +75,14 @@ export default async function ArticlePage({
 
   if (requestedPreview) {
     const user = await getCurrentUser()
-    if (user && !user.mustChangePassword && !user.isPasswordExpired) {
+    if (
+      user &&
+      !user.mustChangePassword &&
+      !user.isPasswordExpired &&
+      (user.role === 'SUPER_ADMIN' ||
+        user.role === 'ADMIN_BERITA' ||
+        user.role === 'REPORTER')
+    ) {
       previewContext = {
         id: user.id,
         name: user.name,
@@ -256,7 +263,6 @@ export default async function ArticlePage({
                     <span className="font-bold text-[#159447] text-base">
                       {reporterName}
                     </span>
-                    <span className="text-xs text-slate-500">Reporter</span>
                   </div>
                 </div>
               </div>

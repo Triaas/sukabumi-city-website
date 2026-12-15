@@ -1,6 +1,10 @@
 export type NewsStatus = 'DRAFT' | 'SUBMITTED' | 'PUBLISHED';
 
-export type UserRole = 'SUPER_ADMIN' | 'ADMIN_BERITA' | 'REPORTER';
+export type UserRole =
+  | 'SUPER_ADMIN'
+  | 'ADMIN_BERITA'
+  | 'ADMIN_PENGUMUMAN'
+  | 'REPORTER';
 
 /**
  * Mengembalikan label bahasa Indonesia untuk status berita
@@ -22,6 +26,7 @@ export function getStatusLabel(status: NewsStatus, role?: UserRole): string {
 const ROLE_LABELS: Record<UserRole, string> = {
   SUPER_ADMIN: 'Super Admin',
   ADMIN_BERITA: 'Admin Berita',
+  ADMIN_PENGUMUMAN: 'Admin Pengumuman',
   REPORTER: 'Reporter',
 };
 

@@ -25,12 +25,15 @@ export interface AuthActionResult {
 }
 
 export function getDefaultDashboardPath(role: UserRole): string {
-  return role === 'REPORTER' ? '/reporter/berita' : '/admin';
+  if (role === 'REPORTER') return '/reporter/berita';
+  if (role === 'ADMIN_PENGUMUMAN') return '/admin/pengumuman';
+  return '/admin';
 }
 
 export function getRoleFallbackPath(role: UserRole): string {
   if (role === 'REPORTER') return '/reporter/berita';
   if (role === 'ADMIN_BERITA') return '/admin/berita';
+  if (role === 'ADMIN_PENGUMUMAN') return '/admin/pengumuman';
   return '/admin';
 }
 
@@ -59,6 +62,16 @@ export function resolveSafeRedirectPath(
       trimmed === '/admin/berita' ||
       trimmed.startsWith('/admin/berita/');
     return allowedForAdminBerita ? trimmed : fallback;
+  }
+
+  if (role === 'ADMIN_PENGUMUMAN') {
+    const allowedForAdminPengumuman =
+      trimmed === '/admin/profil' ||
+      trimmed === '/admin/pengumuman' ||
+      trimmed.startsWith('/admin/pengumuman/') ||
+      trimmed === '/admin/transparansi' ||
+      trimmed.startsWith('/admin/transparansi/');
+    return allowedForAdminPengumuman ? trimmed : fallback;
   }
 
   return trimmed === '/admin' || trimmed.startsWith('/admin/')

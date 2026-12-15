@@ -10,7 +10,7 @@ interface SeedAccount {
   name: string;
   email: string;
   password: string;
-  role: 'SUPER_ADMIN' | 'ADMIN_BERITA' | 'REPORTER';
+  role: 'SUPER_ADMIN' | 'ADMIN_BERITA' | 'ADMIN_PENGUMUMAN' | 'REPORTER';
   isPrimary?: boolean;
 }
 
@@ -27,6 +27,12 @@ const INITIAL_ACCOUNTS: SeedAccount[] = [
     email: 'adminberita@sukabumikota.go.id',
     password: 'BeritaSukabumi123!',
     role: 'ADMIN_BERITA',
+  },
+  {
+    name: 'Admin Pengumuman',
+    email: 'adminpengumuman@sukabumikota.go.id',
+    password: 'PengumumanSukabumi123!',
+    role: 'ADMIN_PENGUMUMAN',
   },
   {
     name: 'Reporter',
@@ -134,10 +140,21 @@ async function main(): Promise<void> {
       'utf-8'
     );
 
+    const adminPengumumanRoleMigrationPath = path.join(
+      process.cwd(),
+      'migrations',
+      '012_add_admin_pengumuman_role.sql'
+    );
+    const adminPengumumanRoleMigrationSql = fs.readFileSync(
+      adminPengumumanRoleMigrationPath,
+      'utf-8'
+    );
+
     await client.query('BEGIN');
     await client.query(migrationSql);
     await client.query(primaryMigrationSql);
     await client.query(resetTokenMigrationSql);
+    await client.query(adminPengumumanRoleMigrationSql);
 
     for (const account of INITIAL_ACCOUNTS) {
       const isPrimary = Boolean(account.isPrimary);
@@ -267,7 +284,7 @@ async function main(): Promise<void> {
     }
 
     await client.query('COMMIT');
-    console.log('Migrasi 004/005/007 dan seed pengguna awal selesai.');
+    console.log('Migrasi 004/005/007/010/012 dan seed pengguna awal selesai.');
   } catch (error) {
     await client.query('ROLLBACK');
     console.error('Gagal menjalankan migrasi atau seed pengguna:', error);

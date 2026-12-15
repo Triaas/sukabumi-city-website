@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache';
 import pool from '@/lib/db/pool';
 import { requireRole } from '@/lib/auth';
+import { getRoleLabel, type UserRole } from '@/lib/types/berita';
 import { slugifyTitle } from '@/lib/berita/slug';
 import {
   sanitizeRichTextHtml,
@@ -28,6 +29,10 @@ export interface PengumumanRow {
   published_at: Date | string | null;
   created_at: Date | string;
   updated_at: Date | string;
+  author_id?: number | null;
+  author_name?: string | null;
+  author_role?: UserRole | null;
+  author_avatar_url?: string | null;
 }
 
 export interface PengumumanItem {
@@ -161,11 +166,41 @@ function getNameInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+let ensuredPengumumanAuthorColumn = false;
+
+async function ensurePengumumanAuthorColumn(): Promise<void> {
+  if (ensuredPengumumanAuthorColumn) return;
+  await pool.query(`
+    ALTER TABLE public.pengumuman
+      ADD COLUMN IF NOT EXISTS author_id INTEGER REFERENCES public.users(id) ON DELETE SET NULL
+  `);
+  await pool.query(`
+    UPDATE public.pengumuman
+    SET author_id = (
+      SELECT id
+      FROM public.users
+      WHERE role = 'SUPER_ADMIN'
+      ORDER BY is_primary DESC, id ASC
+      LIMIT 1
+    )
+    WHERE author_id IS NULL
+  `);
+  ensuredPengumumanAuthorColumn = true;
+}
+
 export async function getPengumumanList(): Promise<PengumumanItem[]> {
-  const user = await requireRole(['SUPER_ADMIN']);
+  await requireRole(['SUPER_ADMIN', 'ADMIN_PENGUMUMAN']);
   try {
+    await ensurePengumumanAuthorColumn();
     const result = await pool.query<PengumumanRow>(
-      'SELECT * FROM public.pengumuman ORDER BY created_at DESC'
+      `SELECT
+         p.*,
+         u.name AS author_name,
+         u.role AS author_role,
+         u.avatar_url AS author_avatar_url
+       FROM public.pengumuman p
+       LEFT JOIN public.users u ON u.id = p.author_id
+       ORDER BY p.created_at DESC`
     );
 
     return result.rows.map((row, idx) => {
@@ -179,6 +214,10 @@ export async function getPengumumanList(): Promise<PengumumanItem[]> {
       const updatedIso = row.updated_at
         ? new Date(row.updated_at).toISOString()
         : createdIso;
+      const authorName = row.author_name || 'Super Admin';
+      const authorRoleLabel = row.author_role
+        ? getRoleLabel(row.author_role)
+        : 'Super Admin';
 
       return {
         id: Number(row.id),
@@ -197,10 +236,10 @@ export async function getPengumumanList(): Promise<PengumumanItem[]> {
         date: formatIndoDateShort(sourceDate),
         time: formatWibTimeShort(sourceDate),
         author: {
-          name: user.name,
-          role: 'Super Admin',
-          avatar: getNameInitials(user.name),
-          avatarUrl: user.avatarUrl || null,
+          name: authorName,
+          role: authorRoleLabel,
+          avatar: getNameInitials(authorName),
+          avatarUrl: row.author_avatar_url || null,
           avatarBg: 'bg-[#dcfce7] text-[#16a34a]',
         },
       };
@@ -217,8 +256,9 @@ export async function getPengumumanList(): Promise<PengumumanItem[]> {
 export async function createPengumumanAction(
   formData: FormData
 ): Promise<PengumumanMutationResult> {
-  await requireRole(['SUPER_ADMIN']);
+  const user = await requireRole(['SUPER_ADMIN', 'ADMIN_PENGUMUMAN']);
   try {
+    await ensurePengumumanAuthorColumn();
     const rawTitle = ((formData.get('title') as string) || '').trim();
     const rawContent = ((formData.get('content') as string) || '').trim();
     const content = sanitizeRichTextHtml(rawContent);
@@ -292,10 +332,11 @@ export async function createPengumumanAction(
          attachment_url,
          status,
          published_at,
+         author_id,
          created_at,
          updated_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), NOW())
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, NOW(), NOW())
        RETURNING id, slug`,
       [
         title,
@@ -306,6 +347,7 @@ export async function createPengumumanAction(
         finalAttachmentUrl,
         dbStatus,
         publishedAt,
+        user.id,
       ]
     );
 
@@ -335,7 +377,7 @@ export async function updatePengumumanAction(
   idOrFormData: number | string | FormData,
   maybeFormData?: FormData
 ): Promise<PengumumanMutationResult> {
-  await requireRole(['SUPER_ADMIN']);
+  await requireRole(['SUPER_ADMIN', 'ADMIN_PENGUMUMAN']);
   try {
     const formData =
       idOrFormData instanceof FormData ? idOrFormData : maybeFormData;
@@ -490,7 +532,7 @@ export async function updatePengumumanAction(
 export async function deletePengumumanAction(
   id: number | string
 ): Promise<PengumumanMutationResult> {
-  await requireRole(['SUPER_ADMIN']);
+  await requireRole(['SUPER_ADMIN', 'ADMIN_PENGUMUMAN']);
   try {
     const numericId = Number(id);
     if (!Number.isFinite(numericId) || numericId <= 0) {
@@ -544,7 +586,7 @@ export async function deletePengumumanAction(
 export async function unpublishPengumumanAction(
   id: number | string
 ): Promise<PengumumanMutationResult> {
-  await requireRole(['SUPER_ADMIN']);
+  await requireRole(['SUPER_ADMIN', 'ADMIN_PENGUMUMAN']);
   try {
     const numericId = Number(id);
     if (!Number.isFinite(numericId) || numericId <= 0) {

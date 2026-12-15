@@ -174,6 +174,14 @@ test.describe('Autentikasi, RBAC, Wajib Ganti Sandi, dan Manajemen User', () => 
     await expect(page.locator('main [role="alert"]')).toContainText(
       'Email atau kata sandi salah'
     )
+
+    await page.goto(getRoleLoginPath('ADMIN_PENGUMUMAN'))
+    await page.locator('#login-email').fill('adminberita@sukabumikota.go.id')
+    await page.locator('#login-password').fill('BeritaSukabumi123!')
+    await page.getByRole('button', { name: 'Masuk ke Portal' }).click()
+    await expect(page.locator('main [role="alert"]')).toContainText(
+      'Email atau kata sandi salah'
+    )
   })
 
   test('2. ADMIN_BERITA dapat membuka /admin/berita tetapi ditolak dari /admin/pengaturan dan /admin/users', async ({
@@ -205,6 +213,64 @@ test.describe('Autentikasi, RBAC, Wajib Ganti Sandi, dan Manajemen User', () => 
     await page.getByRole('button', { name: 'Ya, Keluar' }).click()
     await expect(page).toHaveURL(
       new RegExp(`${escapeRegExp(adminBeritaLoginPath)}(\\?.*)?$`)
+    )
+  })
+
+  test('2b. ADMIN_PENGUMUMAN hanya dapat mengakses tab Pengumuman, Transparansi Dokumen, dan Edit Profil', async ({
+    page,
+  }) => {
+    const adminPengumumanLoginPath = getRoleLoginPath('ADMIN_PENGUMUMAN')
+    await page.goto(adminPengumumanLoginPath)
+    await expect(
+      page.getByRole('heading', { name: 'Masuk Portal Admin Pengumuman' })
+    ).toBeVisible()
+    await page
+      .locator('#login-email')
+      .fill('adminpengumuman@sukabumikota.go.id')
+    await page.locator('#login-password').fill('PengumumanSukabumi123!')
+    await page.getByRole('button', { name: 'Masuk ke Portal' }).click()
+
+    await expect(page).toHaveURL(/\/admin\/pengumuman$/)
+
+    // Sidebar hanya menampilkan 2 tab: Pengumuman dan Transparansi Dokumen.
+    const sidebarLinks = page.locator('aside nav a')
+    await expect(sidebarLinks).toHaveCount(2)
+    await expect(
+      page.locator('aside nav a', { hasText: 'Pengumuman' })
+    ).toBeVisible()
+    await expect(
+      page.locator('aside nav a', { hasText: 'Transparansi Dokumen' })
+    ).toBeVisible()
+
+    // Akses ke Transparansi Dokumen dan Edit Profil diizinkan.
+    await page.goto('/admin/transparansi')
+    await expect(page).toHaveURL(/\/admin\/transparansi$/)
+
+    await page.goto('/admin/profil')
+    await expect(page).toHaveURL(/\/admin\/profil$/)
+
+    // Seluruh rute admin/reporter lainnya wajib dialihkan ke /admin/pengumuman.
+    for (const blockedPath of [
+      '/admin',
+      '/admin/berita',
+      '/admin/banner',
+      '/admin/pengaturan',
+      '/admin/users',
+      '/reporter/berita',
+    ]) {
+      await page.goto(blockedPath)
+      await expect(
+        page,
+        `Rute ${blockedPath} harus dialihkan ke /admin/pengumuman`
+      ).toHaveURL(/\/admin\/pengumuman$/)
+    }
+
+    // Keluar harus kembali ke gerbang login ADMIN_PENGUMUMAN.
+    await page.locator('aside button[aria-haspopup="menu"]').click()
+    await page.getByRole('menuitem', { name: 'Keluar' }).click()
+    await page.getByRole('button', { name: 'Ya, Keluar' }).click()
+    await expect(page).toHaveURL(
+      new RegExp(`${escapeRegExp(adminPengumumanLoginPath)}(\\?.*)?$`)
     )
   })
 

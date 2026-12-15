@@ -5,7 +5,11 @@ export const GATEWAY_ROLE_HEADER = 'x-sukabumi-gateway-role';
 export const INTERNAL_GATEWAY_PREFIX = '/portal-gate';
 export const NOT_FOUND_REWRITE_PATH = '/__not-found/404';
 
-export type GatewayInternalKey = 'super-admin' | 'admin-berita' | 'reporter';
+export type GatewayInternalKey =
+  | 'super-admin'
+  | 'admin-berita'
+  | 'admin-pengumuman'
+  | 'reporter';
 
 export interface RoleGatewayConfig {
   role: UserRole;
@@ -13,6 +17,7 @@ export interface RoleGatewayConfig {
   envVar:
     | 'LOGIN_PATH_SUPER_ADMIN'
     | 'LOGIN_PATH_ADMIN_BERITA'
+    | 'LOGIN_PATH_ADMIN_PENGUMUMAN'
     | 'LOGIN_PATH_REPORTER';
   defaultSlug: string;
   label: string;
@@ -23,6 +28,7 @@ export interface RoleGatewayConfig {
 export const ROLE_ORDER: readonly UserRole[] = [
   'SUPER_ADMIN',
   'ADMIN_BERITA',
+  'ADMIN_PENGUMUMAN',
   'REPORTER',
 ];
 
@@ -46,6 +52,16 @@ export const ROLE_GATEWAY_CONFIG: Record<UserRole, RoleGatewayConfig> = {
     heading: 'Masuk Portal Admin Berita',
     description:
       'Halaman autentikasi Admin Berita Portal Resmi Pemerintah Kota Sukabumi.',
+  },
+  ADMIN_PENGUMUMAN: {
+    role: 'ADMIN_PENGUMUMAN',
+    internalKey: 'admin-pengumuman',
+    envVar: 'LOGIN_PATH_ADMIN_PENGUMUMAN',
+    defaultSlug: 'q9m4z7c2',
+    label: 'Admin Pengumuman',
+    heading: 'Masuk Portal Admin Pengumuman',
+    description:
+      'Halaman autentikasi Admin Pengumuman Portal Resmi Pemerintah Kota Sukabumi.',
   },
   REPORTER: {
     role: 'REPORTER',
@@ -85,6 +101,7 @@ const RESERVED_GATEWAY_SLUGS = new Set([
 const INTERNAL_KEY_TO_ROLE: Record<GatewayInternalKey, UserRole> = {
   'super-admin': 'SUPER_ADMIN',
   'admin-berita': 'ADMIN_BERITA',
+  'admin-pengumuman': 'ADMIN_PENGUMUMAN',
   reporter: 'REPORTER',
 };
 
@@ -92,7 +109,10 @@ export function isValidUserRole(
   value: string | null | undefined
 ): value is UserRole {
   return (
-    value === 'SUPER_ADMIN' || value === 'ADMIN_BERITA' || value === 'REPORTER'
+    value === 'SUPER_ADMIN' ||
+    value === 'ADMIN_BERITA' ||
+    value === 'ADMIN_PENGUMUMAN' ||
+    value === 'REPORTER'
   );
 }
 
@@ -110,6 +130,7 @@ export function normalizeGatewaySlug(
 function readRawEnvGatewaySlug(role: UserRole): string | undefined {
   if (role === 'SUPER_ADMIN') return process.env.LOGIN_PATH_SUPER_ADMIN;
   if (role === 'ADMIN_BERITA') return process.env.LOGIN_PATH_ADMIN_BERITA;
+  if (role === 'ADMIN_PENGUMUMAN') return process.env.LOGIN_PATH_ADMIN_PENGUMUMAN;
   return process.env.LOGIN_PATH_REPORTER;
 }
 
@@ -162,6 +183,7 @@ export function getAllLoginGatewayPaths(): Record<UserRole, string> {
   return {
     SUPER_ADMIN: `/${slugs.SUPER_ADMIN}`,
     ADMIN_BERITA: `/${slugs.ADMIN_BERITA}`,
+    ADMIN_PENGUMUMAN: `/${slugs.ADMIN_PENGUMUMAN}`,
     REPORTER: `/${slugs.REPORTER}`,
   };
 }

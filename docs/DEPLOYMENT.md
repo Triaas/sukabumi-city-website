@@ -30,7 +30,7 @@ Portal Resmi Pemerintah Kota Sukabumi merupakan aplikasi web *full-stack* berbas
   - Header keamanan aktif di seluruh rute: `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=(), geolocation=()`, dan `Content-Security-Policy` (mengizinkan widget Komdigi `https://widget.komdigi.go.id`, Google Fonts, embed YouTube, serta portal layanan Pemkot/Pemprov terkait pada `frame-src`).
   - Pada mode produksi (`NODE_ENV=production`), header `Strict-Transport-Security` (`max-age=63072000; includeSubDomains; preload`) dan atribut cookie sesi `Secure` aktif secara otomatis.
 - **Proteksi Rute, Gerbang Login Terpisah, & Berkas Warisan (`proxy.ts`)**:
-  - Memetakan 3 gerbang login acak per peran (`LOGIN_PATH_SUPER_ADMIN`, `LOGIN_PATH_ADMIN_BERITA`, `LOGIN_PATH_REPORTER`) beserta rute lupa kata sandinya (`/<slug>/lupa-sandi`) secara internal melalui rewrite terpercaya.
+  - Memetakan 4 gerbang login acak per peran (`LOGIN_PATH_SUPER_ADMIN`, `LOGIN_PATH_ADMIN_BERITA`, `LOGIN_PATH_ADMIN_PENGUMUMAN`, `LOGIN_PATH_REPORTER`) beserta rute lupa kata sandinya (`/<slug>/lupa-sandi`) secara internal melalui rewrite terpercaya.
   - Memblokir akses langsung ke `/login`, `/lupa-sandi`, `/portal-gate/*`, serta rute terproteksi `/admin/:path*`, `/reporter/:path*`, dan `/ganti-sandi-wajib/:path*` tanpa cookie sesi `sukabumi_session` dengan respons HTTP `404`.
   - Memblokir akses langsung (HTTP `404`) terhadap ekstensi berkas sensitif (`.log`, `.php`, `.json`, `.dat`, `.mmdb`, `.htaccess`, `.sql`, `.txt`) di dalam direktori arsip lama `/wp-content/uploads/:path*`.
 - **Halaman 404 Terpadu Mandiri (`app/not-found.tsx` & `components/NotFoundView.tsx`)**:
@@ -85,6 +85,7 @@ cp .env.example .env.local
 | `TOTP_ENCRYPTION_KEY` | Wajib (TOTP) | `64_karakter_hex_acak` | Kunci enkripsi **AES-256-GCM** (64 karakter hex / 32 byte acak) untuk menyimpan *secret* Google Authenticator (TOTP). Buat dengan: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`. |
 | `LOGIN_PATH_SUPER_ADMIN` | Disarankan (Prod) | `isi_slug_acak_super_admin` | Slug URL gerbang masuk acak khusus peran `SUPER_ADMIN` (1 segmen, 4-64 karakter huruf kecil/angka/`-`/`_`, unik dan tidak menabrak rute sistem). |
 | `LOGIN_PATH_ADMIN_BERITA` | Disarankan (Prod) | `isi_slug_acak_admin_berita` | Slug URL gerbang masuk acak khusus peran `ADMIN_BERITA` (unik dari peran lain). |
+| `LOGIN_PATH_ADMIN_PENGUMUMAN` | Disarankan (Prod) | `isi_slug_acak_admin_pengumuman` | Slug URL gerbang masuk acak khusus peran `ADMIN_PENGUMUMAN` (unik dari peran lain). |
 | `LOGIN_PATH_REPORTER` | Disarankan (Prod) | `isi_slug_acak_reporter` | Slug URL gerbang masuk acak khusus peran `REPORTER` (unik dari peran lain). |
 | `APP_URL` | **Wajib (Prod)** | `https://sukabumikota.go.id` | URL publik resmi aplikasi untuk menyusun tautan reset kata sandi email (`/reset-sandi?token=...`), `robots.txt`, `sitemap.xml`, dan OpenGraph. Wajib diisi di produksi guna mencegah *Host Header Poisoning*. Default lokal: `http://localhost:3000`. |
 | `SMTP_HOST` | Opsional** | `mail.sukabumikota.go.id` | Host server SMTP instansi untuk mengirim email reset kata sandi mandiri. |
@@ -101,7 +102,7 @@ cp .env.example .env.local
 
 *\*Pilih salah satu metode koneksi database: isi `DATABASE_URL` **atau** lengkapi rangkaian `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, dan `DB_NAME`.*  
 *\*\*Variabel `SMTP_*` bersifat opsional saat pengembangan lokal (jika kosong pada mode development, tautan reset sandi otomatis dicetak ke terminal server). Untuk produksi, isi seluruh variabel `SMTP_*` dan `APP_URL` agar fitur **Lupa Kata Sandi** mengirim email asli.*  
-*> **Tip Membuat 3 Slug Gerbang Login Acak (`LOGIN_PATH_*`)**: Jalankan `node -e "const c=require('crypto');const a='abcdefghjkmnpqrstuvwxyz23456789';const g=()=>Array.from(c.randomBytes(10),b=>a[b%a.length]).join('');console.log({SUPER_ADMIN:g(),ADMIN_BERITA:g(),REPORTER:g()})"`. Apabila variabel kosong, tidak valid, atau duplikat, sistem otomatis memakai slug bawaan (`p8k3x9m2`, `v4n7r2w6`, `t6b2h8y5`) dan mencatat peringatan `[auth/gateways]` di log server.*
+*> **Tip Membuat 4 Slug Gerbang Login Acak (`LOGIN_PATH_*`)**: Jalankan `node -e "const c=require('crypto');const a='abcdefghjkmnpqrstuvwxyz23456789';const g=()=>Array.from(c.randomBytes(10),b=>a[b%a.length]).join('');console.log({SUPER_ADMIN:g(),ADMIN_BERITA:g(),ADMIN_PENGUMUMAN:g(),REPORTER:g()})"`. Apabila variabel kosong, tidak valid, atau duplikat, sistem otomatis memakai slug bawaan (`p8k3x9m2`, `v4n7r2w6`, `q9m4z7c2`, `t6b2h8y5`) dan mencatat peringatan `[auth/gateways]` di log server.*
 
 ### 3.3. Perilaku SSL Database Otomatis (`lib/db/pool.ts`)
 Aplikasi menentukan penggunaan SSL PostgreSQL secara otomatis berdasarkan host tujuan:
@@ -153,7 +154,8 @@ psql "$DATABASE_URL" -f migrations/003_create_profile_pages_table.sql
 
 # 4. Jalankan migrasi 004 (users, sessions, password_histories, berita.author_id),
 #    007 (users.is_primary & indeks Super Admin Utama), 010 (password_reset_tokens),
-#    seeding 3 akun awal (SUPER_ADMIN Utama, ADMIN_BERITA, REPORTER),
+#    012 (constraint role ADMIN_PENGUMUMAN), seeding 4 akun awal
+#    (SUPER_ADMIN Utama, ADMIN_BERITA, ADMIN_PENGUMUMAN, REPORTER),
 #    sekaligus migrasi 005 (backfill author_id arsip berita)
 pnpm run seed:users
 
@@ -188,7 +190,7 @@ psql "$DATABASE_URL" -f migrations/008_replace_welcome_with_popup_setting.sql
 pnpm dev
 ```
 
-Aplikasi akan aktif di `http://localhost:3000`. Panel login CMS diakses melalui masing-masing gerbang peran sesuai konfigurasi `.env.local`: `http://localhost:3000/<LOGIN_PATH_SUPER_ADMIN>`, `http://localhost:3000/<LOGIN_PATH_ADMIN_BERITA>`, dan `http://localhost:3000/<LOGIN_PATH_REPORTER>` (rute `/login`, `/lupa-sandi`, serta akses `/admin` atau `/reporter` tanpa sesi mengembalikan HTTP `404`).
+Aplikasi akan aktif di `http://localhost:3000`. Panel login CMS diakses melalui masing-masing gerbang peran sesuai konfigurasi `.env.local`: `http://localhost:3000/<LOGIN_PATH_SUPER_ADMIN>`, `http://localhost:3000/<LOGIN_PATH_ADMIN_BERITA>`, `http://localhost:3000/<LOGIN_PATH_ADMIN_PENGUMUMAN>`, dan `http://localhost:3000/<LOGIN_PATH_REPORTER>` (rute `/login`, `/lupa-sandi`, serta akses `/admin` atau `/reporter` tanpa sesi mengembalikan HTTP `404`).
 
 ### 5.2. Daftar Skrip Penting (`package.json`)
 
@@ -197,7 +199,7 @@ Aplikasi akan aktif di `http://localhost:3000`. Panel login CMS diakses melalui 
 | `pnpm dev` | Menjalankan server pengembangan Next.js (`next dev`) |
 | `pnpm build` | Membangun bundel produksi beserta validasi TypeScript (`next build`) |
 | `pnpm start` | Menjalankan server produksi Next.js (`next start`) |
-| `pnpm run seed:users` | Menjalankan migrasi `004`, `007`, `010`, & `005` serta membuat akun awal RBAC |
+| `pnpm run seed:users` | Menjalankan migrasi `004`, `007`, `010`, `012`, & `005` serta membuat akun awal RBAC |
 | `pnpm run seed:settings` | Membuat tabel `public.site_settings` dan mengisi konfigurasi bawaan beranda/header/footer |
 | `pnpm run reset:superadmin -- <email> <sandi_baru>` | Pemulihan darurat sandi akun `SUPER_ADMIN` melalui CLI server |
 | `pnpm run reset:totp -- <email_super_admin>` | Pemulihan darurat menonaktifkan Google Authenticator (TOTP) akun `SUPER_ADMIN` dan mencabut seluruh sesinya |
@@ -405,7 +407,7 @@ Dashboard Admin menampilkan grafik pengunjung (7 hari, 30 hari, 1 tahun) dan 5 b
 - [ ] **Buat minimal 2 akun `SUPER_ADMIN` aktif** milik pejabat/administrator berbeda melalui menu **Manajemen Pengguna** di panel admin sebagai cadangan operasional (*business continuity*).
 - [ ] **Verifikasi masa berlaku sandi (`PASSWORD_EXPIRY_DAYS`)** sesuai kebijakan keamanan informasi Diskominfo (bawaan: 30 hari).
 - [ ] **Tetapkan `TOTP_ENCRYPTION_KEY`** (64 karakter hex acak) di `.env.local` dan aktifkan **Google Authenticator (TOTP)** pada setiap akun `SUPER_ADMIN` melalui halaman `/admin/profil`.
-- [ ] **Tetapkan `LOGIN_PATH_SUPER_ADMIN`, `LOGIN_PATH_ADMIN_BERITA`, dan `LOGIN_PATH_REPORTER`** di `.env.local` dengan slug acak unik per peran dan bagikan masing-masing URL hanya kepada pejabat/operator sesuai perannya.
+- [ ] **Tetapkan `LOGIN_PATH_SUPER_ADMIN`, `LOGIN_PATH_ADMIN_BERITA`, `LOGIN_PATH_ADMIN_PENGUMUMAN`, dan `LOGIN_PATH_REPORTER`** di `.env.local` dengan slug acak unik per peran dan bagikan masing-masing URL hanya kepada pejabat/operator sesuai perannya.
 - [ ] **Konfigurasi `APP_URL` dan variabel `SMTP_*`** di `.env.local` apabila fitur reset kata sandi mandiri via email (`/<slug-gerbang>/lupa-sandi`) diaktifkan untuk operator.
 - [ ] **Verifikasi akses HTTPS & pengalihan HTTP -> HTTPS** berjalan sempurna dan cookie `sukabumi_session` memiliki flag `HttpOnly`, `Secure`, dan `SameSite=Lax`.
 - [ ] **Amankan izin berkas `.env.local`** (`chmod 600 .env.local`) dan pastikan berkas tidak dapat diakses publik.
@@ -480,5 +482,5 @@ pnpm run reset:totp -- <email_super_admin>
 | **Error `relation "public.pengumuman" does not exist`** | Migrasi tabel pengumuman belum dijalankan pada database target. | Jalankan `psql "$DATABASE_URL" -f migrations/006_create_pengumuman_table.sql` dari direktori root proyek. |
 | **Gagal mengaktifkan atau memverifikasi TOTP dengan error `TOTP_ENCRYPTION_KEY wajib diisi dengan 64 karakter hex`** | Variabel `TOTP_ENCRYPTION_KEY` belum diisi atau panjangnya bukan 64 karakter heksadesimal (32 byte). | Buat kunci acak dengan `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`, simpan ke `.env.local`, lalu jalankan `pm2 restart portal-sukabumi`. |
 | **Email reset kata sandi (`/<slug-gerbang>/lupa-sandi`) tidak masuk ke kotak masuk pengguna** | Variabel `SMTP_HOST`, `SMTP_USER`, `SMTP_PASS`, atau `APP_URL` belum dikonfigurasi, atau port SMTP diblokir firewall VPS, atau pengguna mengajukan reset melalui gerbang peran yang tidak sesuai dengan peran akunnya. | Periksa seluruh konfigurasi `SMTP_*` dan `APP_URL` di `.env.local`, pastikan pengguna membuka `/<slug-gerbang>/lupa-sandi` sesuai perannya, pastikan port `587`/`465` diizinkan keluar dari server, lalu periksa log PM2 (`pm2 logs portal-sukabumi`). Pada mode development lokal tanpa SMTP, tautan reset dicetak di terminal server. |
-| **Halaman gerbang login (`/<slug>`) mengembalikan 404 padahal `LOGIN_PATH_*` sudah diisi** | Slug mengandung karakter tidak valid, panjang di luar 4–64 karakter, duplikat antar peran, atau menabrak nama rute sistem (`login`, `admin`, `reporter`, `lupa-sandi`, `berita`, dll.), sehingga aplikasi jatuh kembali ke slug bawaan. | Periksa log server untuk peringatan `[auth/gateways]`, pastikan ketiga `LOGIN_PATH_*` unik dan hanya memakai huruf kecil/angka/`-`/`_`, lalu muat ulang aplikasi (`pm2 restart portal-sukabumi`). |
+| **Halaman gerbang login (`/<slug>`) mengembalikan 404 padahal `LOGIN_PATH_*` sudah diisi** | Slug mengandung karakter tidak valid, panjang di luar 4–64 karakter, duplikat antar peran, atau menabrak nama rute sistem (`login`, `admin`, `reporter`, `lupa-sandi`, `berita`, dll.), sehingga aplikasi jatuh kembali ke slug bawaan. | Periksa log server untuk peringatan `[auth/gateways]`, pastikan keempat `LOGIN_PATH_*` unik dan hanya memakai huruf kecil/angka/`-`/`_`, lalu muat ulang aplikasi (`pm2 restart portal-sukabumi`). |
 | **Skrip `pnpm run seed:users` / `seed:settings` / `reset:superadmin` / `reset:totp` gagal dengan error `--experimental-strip-types` atau `registerHooks`** | Versi Node.js di server masih di bawah `22.15.0` (misalnya Node 18, 20, atau 22 awal). | Mutakhirkan runtime server ke **Node.js 22 LTS (`>= 22.15.0`)** atau **Node.js 24 LTS**. |

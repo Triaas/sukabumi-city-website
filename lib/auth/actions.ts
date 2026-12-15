@@ -425,6 +425,7 @@ export async function updateOwnProfileAction(
     revalidatePath('/reporter/profil');
     revalidatePath('/reporter/berita/tambah');
     revalidatePath('/berita/[slug]', 'page');
+    revalidatePath('/pengumuman/[slug]', 'page');
 
     return {
       success: true,

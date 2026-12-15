@@ -27,6 +27,11 @@ const DEV_TEST_ACCOUNTS: Record<UserRole, DevQuickAccount> = {
     email: 'adminberita@sukabumikota.go.id',
     password: 'BeritaSukabumi123!',
   },
+  ADMIN_PENGUMUMAN: {
+    label: 'Admin Pengumuman',
+    email: 'adminpengumuman@sukabumikota.go.id',
+    password: 'PengumumanSukabumi123!',
+  },
   REPORTER: {
     label: 'Reporter',
     email: 'reporter@sukabumikota.go.id',
