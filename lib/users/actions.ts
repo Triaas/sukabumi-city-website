@@ -518,6 +518,13 @@ export async function updateUserAction(input: {
 
     revalidatePath('/admin/users');
     revalidatePath('/admin', 'layout');
+    revalidatePath('/admin/berita');
+    revalidatePath('/admin/pengumuman');
+    revalidatePath('/admin/transparansi');
+    revalidatePath('/api/transparansi-dokumen');
+    revalidatePath('/');
+    revalidatePath('/berita/[slug]', 'page');
+    revalidatePath('/pengumuman/[slug]', 'page');
 
     return {
       success: true,

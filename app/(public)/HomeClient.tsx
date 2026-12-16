@@ -1427,7 +1427,7 @@ function TransparansiDokumen() {
                   key={doc.id}
                   data-tts={
                     doc.date
-                      ? `${doc.title} || Dokumen ini diberlakukan sejak tanggal ${doc.date}`
+                      ? `${doc.title} || Dokumen ini dipublikasikan pada tanggal ${doc.date}`
                       : doc.title
                   }
                   className="group p-1 sm:p-1.5 rounded-2xl sm:rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col min-w-0 w-full"

@@ -421,6 +421,9 @@ export async function updateOwnProfileAction(
     revalidatePath('/admin/berita');
     revalidatePath('/admin/berita/tambah');
     revalidatePath('/admin/pengumuman');
+    revalidatePath('/admin/transparansi');
+    revalidatePath('/api/transparansi-dokumen');
+    revalidatePath('/');
     revalidatePath('/reporter', 'layout');
     revalidatePath('/reporter/profil');
     revalidatePath('/reporter/berita/tambah');

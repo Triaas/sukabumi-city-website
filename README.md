@@ -17,6 +17,7 @@ Aplikasi web portal informasi publik dan Sistem Manajemen Konten (CMS) internal 
 - **Kontrol Akses Berbasis Peran (RBAC):**
   - `SUPER_ADMIN`: Pengelolaan penuh seluruh modul CMS, pengaturan beranda & profil kota, pengumuman, transparansi, banner, dan manajemen pengguna.
   - `ADMIN_BERITA`: Peninjauan, penyuntingan, penerbitan/penurunan berita, serta pengelolaan master kategori berita.
+  - `ADMIN_PENGUMUMAN`: Pengelolaan modul Pengumuman resmi dan katalog Transparansi Dokumen Daerah.
   - `REPORTER`: Penyusunan draf berita pribadi, pengajuan naskah ke redaksi, serta penarikan kembali naskah sebelum diterbitkan.
 - **Dashboard Analitik GA4:** Statistik pengunjung dan daftar berita terpopuler terintegrasi dengan Google Analytics 4 Data API (dengan mode *fallback* apabila kredensial GA4 belum dikonfigurasi).
 - **Keamanan Sesi & Sandi:** Autentikasi berbasis *cookie* `httpOnly` (hash token SHA-256), pembatasan percobaan gagal (*rate limiting* 5 percobaan per 15 menit), rotasi kata sandi wajib berkala (bawaan 30 hari) beserta pencegahan penggunaan ulang riwayat sandi, sanitasi konten HTML, validasi *magic bytes* unggahan, serta *HTTP security headers* dan *Content Security Policy* (CSP).
@@ -45,7 +46,7 @@ Aplikasi web portal informasi publik dan Sistem Manajemen Konten (CMS) internal 
 ├── app/          # Rute Next.js App Router: halaman publik (public), panel CMS (admin & reporter), autentikasi, dan endpoint API
 ├── components/   # Komponen antarmuka reusable (UI dasar, editor teks TipTap, filter berita, galeri, modal)
 ├── lib/          # Logika bisnis, koneksi pool PostgreSQL, autentikasi, otorisasi RBAC, sanitasi, analitik GA4, dan server actions
-├── migrations/   # Berkas migrasi skema database SQL berurutan (001 s.d. 011)
+├── migrations/   # Berkas migrasi skema database SQL berurutan (001 s.d. 014)
 ├── scripts/      # Skrip CLI operasional (seeding akun awal, pemulihan darurat Super Admin, dan migrasi pendukung)
 ├── e2e/          # Pengujian end-to-end otomatis menggunakan Playwright untuk autentikasi, RBAC, dan modul CMS
 ├── docs/         # Dokumentasi teknis dan operasional (Deployment, Skema Database & ERD, Buku Panduan Pengguna)
@@ -81,7 +82,7 @@ Aplikasi web portal informasi publik dan Sistem Manajemen Konten (CMS) internal 
    ```bash
    pnpm dev
    ```
-   Akses halaman publik di `http://localhost:3000` dan panel masuk CMS melalui masing-masing URL gerbang peran sesuai variabel `LOGIN_PATH_SUPER_ADMIN`, `LOGIN_PATH_ADMIN_BERITA`, dan `LOGIN_PATH_REPORTER` di `.env.local` (rute `/login` sengaja mengembalikan HTTP `404`).
+   Akses halaman publik di `http://localhost:3000` dan panel masuk CMS melalui masing-masing URL gerbang peran sesuai variabel `LOGIN_PATH_SUPER_ADMIN`, `LOGIN_PATH_ADMIN_BERITA`, `LOGIN_PATH_ADMIN_PENGUMUMAN`, dan `LOGIN_PATH_REPORTER` di `.env.local` (rute `/login` sengaja mengembalikan HTTP `404`).
 
 ---
 
@@ -109,7 +110,7 @@ Seluruh rincian instalasi server, arsitektur basis data, dan panduan penggunaan 
 | :--- | :--- |
 | [Panduan Instalasi & Deployment](docs/DEPLOYMENT.md) | Prasyarat server VPS, konfigurasi `.env`, urutan migrasi, Nginx/PM2, aktivasi GA4, *backup*, dan pemulihan darurat |
 | [Dokumentasi Skema Database & ERD](docs/DATABASE.md) | Arsitektur database, diagram ERD Mermaid, kamus data, indeks, dan catatan arsip warisan |
-| [Buku Panduan Pengguna (User Manual)](docs/USER_MANUAL.md) | Panduan operasional harian CMS lengkap untuk peran `REPORTER`, `ADMIN_BERITA`, dan `SUPER_ADMIN` |
+| [Buku Panduan Pengguna (User Manual)](docs/USER_MANUAL.md) | Panduan operasional harian CMS lengkap untuk peran `REPORTER`, `ADMIN_BERITA`, `ADMIN_PENGUMUMAN`, dan `SUPER_ADMIN` |
 
 ---
 

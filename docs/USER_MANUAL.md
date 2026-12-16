@@ -11,23 +11,24 @@ Buku panduan ini disusun sebagai pedoman operasional bagi pengelola konten dan r
 
 Sistem menggunakan pengaturan hak akses berbasis peran (*Role-Based Access Control*) agar setiap pengguna hanya mengakses menu yang sesuai dengan tugasnya.
 
-### Tabel Perbandingan Hak Akses (`REPORTER`, `ADMIN_BERITA`, & `SUPER_ADMIN`)
+### Tabel Perbandingan Hak Akses (`REPORTER`, `ADMIN_BERITA`, `ADMIN_PENGUMUMAN`, & `SUPER_ADMIN`)
 
-| Fitur / Menu | `REPORTER` | `ADMIN_BERITA` | `SUPER_ADMIN` | Keterangan |
-| :--- | :---: | :---: | :---: | :--- |
-| **Ruang Kerja** | Portal Reporter (`/reporter/berita`) | Portal Admin (`/admin`) | Portal Admin (`/admin`) | Pengguna otomatis diarahkan sesuai perannya saat masuk |
-| **Dashboard Statistik & Analitik** | Tidak | Ya (Statistik Berita & Pengunjung) | Ya (Menyeluruh) | Menampilkan kartu statistik, grafik tren kunjungan, dan berita terpopuler |
-| **Menulis & Menyimpan Draf Berita** | Ya (Milik sendiri) | Ya | Ya | Draf pribadi Reporter tidak tampil di meja redaksi Admin sebelum diserahkan |
-| **Menyerahkan Naskah ke Redaksi** | Ya | Tidak perlu (langsung terbit) | Tidak perlu (langsung terbit) | Reporter menyerahkan naskah (`Serahkan Draf`) untuk ditinjau Admin |
-| **Menarik Kembali Naskah Diserahkan** | Ya (`Tarik Naskah`) | Ya (via sunting/ubah status) | Ya (via sunting/ubah status) | Reporter dapat menarik naskah berstatus *Diserahkan* kembali ke *Draf* |
-| **Menerbitkan / Menurunkan Berita** | Tidak | Ya | Ya | Hanya Admin Berita dan Super Admin yang berwenang menerbitkan atau menurunkan tayangan |
-| **Menyunting & Menghapus Berita Orang Lain** | Tidak | Ya | Ya | Reporter hanya dapat menyunting/menghapus **draf miliknya sendiri** |
-| **Mengelola Master Kategori Berita** | Tidak (hanya memilih) | Ya (`/admin/berita/kategori`) | Ya (`/admin/berita/kategori`) | Menambah, mengubah nama, memindahkan berita, dan menghapus kategori |
-| **Pengumuman, Transparansi Dokumen, Banner Beranda, & Pengaturan Beranda/Profil Kota** | Tidak | Tidak | Ya | Pengelolaan modul portal menyeluruh khusus peran `SUPER_ADMIN` |
-| **Manajemen User (`/admin/users`)** | Tidak | Tidak | Ya (Berjenjang) | **Super Admin Utama** mengelola semua akun termasuk `SUPER_ADMIN`; **Super Admin 2** hanya mengelola `ADMIN_BERITA` dan `REPORTER` (rincian di Bab 6.6) |
-| **Edit Profil, Foto Profil, & Ubah Kata Sandi Mandiri** | Ya (`/reporter/profil` — foto profil & sandi) | Ya (`/admin/profil` — foto profil & sandi) | Ya (`/admin/profil` — nama, foto profil, sandi, & TOTP) | Nama lengkap `REPORTER` dan `ADMIN_BERITA` dikunci (hanya diubah oleh `SUPER_ADMIN`); `SUPER_ADMIN` memiliki pengaturan Google Authenticator (TOTP) |
+| Fitur / Menu | `REPORTER` | `ADMIN_BERITA` | `ADMIN_PENGUMUMAN` | `SUPER_ADMIN` | Keterangan |
+| :--- | :---: | :---: | :---: | :---: | :--- |
+| **Ruang Kerja** | Portal Reporter (`/reporter/berita`) | Portal Admin (`/admin`) | Portal Admin (`/admin/pengumuman`) | Portal Admin (`/admin`) | Pengguna otomatis diarahkan sesuai perannya saat masuk |
+| **Dashboard Statistik & Analitik** | Tidak | Ya (Statistik Berita & Pengunjung) | Tidak | Ya (Menyeluruh) | Menampilkan kartu statistik, grafik tren kunjungan, dan berita terpopuler |
+| **Menulis & Menyimpan Draf Berita** | Ya (Milik sendiri) | Ya | Tidak | Ya | Draf pribadi Reporter tidak tampil di meja redaksi Admin sebelum diserahkan |
+| **Menyerahkan Naskah ke Redaksi** | Ya | Tidak perlu (langsung terbit) | Tidak | Tidak perlu (langsung terbit) | Reporter menyerahkan naskah (`Serahkan Draf`) untuk ditinjau Admin |
+| **Menarik Kembali Naskah Diserahkan** | Ya (`Tarik Naskah`) | Ya (via sunting/ubah status) | Tidak | Ya (via sunting/ubah status) | Reporter dapat menarik naskah berstatus *Diserahkan* kembali ke *Draf* |
+| **Menerbitkan / Menurunkan Berita** | Tidak | Ya | Tidak | Ya | Hanya Admin Berita dan Super Admin yang berwenang menerbitkan atau menurunkan berita |
+| **Menyunting & Menghapus Berita Orang Lain** | Tidak | Ya | Tidak | Ya | Reporter hanya dapat menyunting/menghapus **draf miliknya sendiri** |
+| **Mengelola Master Kategori Berita** | Tidak (hanya memilih) | Ya (`/admin/berita/kategori`) | Tidak | Ya (`/admin/berita/kategori`) | Menambah, mengubah nama, memindahkan berita, dan menghapus kategori |
+| **Pengumuman (`/admin/pengumuman`) & Transparansi Dokumen (`/admin/transparansi`)** | Tidak | Tidak | Ya | Ya | Pengelolaan pengumuman resmi & katalog dokumen transparansi PDF daerah |
+| **Banner Beranda (`/admin/banner`) & Pengaturan Beranda/Profil Kota (`/admin/pengaturan`)** | Tidak | Tidak | Tidak | Ya | Pengelolaan tampilan beranda & CMS 7 halaman Profil Kota khusus peran `SUPER_ADMIN` |
+| **Manajemen User (`/admin/users`)** | Tidak | Tidak | Tidak | Ya (Berjenjang) | **Super Admin Utama** mengelola semua akun termasuk `SUPER_ADMIN`; **Super Admin 2** mengelola `ADMIN_BERITA`, `ADMIN_PENGUMUMAN`, dan `REPORTER` (rincian di Bab 6.6) |
+| **Edit Profil, Foto Profil, & Ubah Kata Sandi Mandiri** | Ya (`/reporter/profil` — foto profil & sandi) | Ya (`/admin/profil` — foto profil & sandi) | Ya (`/admin/profil` — foto profil & sandi) | Ya (`/admin/profil` — nama, foto profil, sandi, & TOTP) | Nama lengkap `REPORTER`, `ADMIN_BERITA`, dan `ADMIN_PENGUMUMAN` dikunci (hanya diubah oleh `SUPER_ADMIN`); `SUPER_ADMIN` memiliki pengaturan Google Authenticator (TOTP) |
 
-> **Catatan Cakupan Dokumen**: Panduan ini mencakup operasional umum (termasuk reset sandi mandiri via email dan konfirmasi keluar), panduan lengkap seluruh peran **`REPORTER`**, **`ADMIN_BERITA`**, dan **`SUPER_ADMIN`** (Dashboard Menyeluruh, Pengumuman, Transparansi Dokumen, Banner Beranda, seluruh tab Pengaturan Beranda & CMS Profil Kota, serta Manajemen User & TOTP), ditambah fitur aksesibilitas **Pembaca Suara (*Text-to-Speech*)** portal publik pada **Bab 7**.
+> **Catatan Cakupan Dokumen**: Panduan ini mencakup operasional umum (termasuk reset sandi mandiri via email dan konfirmasi keluar), panduan lengkap seluruh peran **`REPORTER`**, **`ADMIN_BERITA`**, **`ADMIN_PENGUMUMAN`**, dan **`SUPER_ADMIN`** (Dashboard Menyeluruh, Pengumuman, Transparansi Dokumen, Banner Beranda, seluruh tab Pengaturan Beranda & CMS Profil Kota, serta Manajemen User & TOTP), ditambah fitur aksesibilitas **Pembaca Suara (*Text-to-Speech*)** portal publik pada **Bab 7**.
 
 ---
 
@@ -35,12 +36,13 @@ Sistem menggunakan pengaturan hak akses berbasis peran (*Role-Based Access Contr
 
 ### 2.1. Cara Masuk (Login) ke Portal Pengelola
 
-1. Buka peramban (*browser*) lalu akses **alamat gerbang masuk khusus sesuai peran akun Anda** yang diberikan oleh Super Admin/Diskominfo (`https://<domain-portal>/<gerbang-peran>`). Demi keamanan, setiap peran (`Super Admin`, `Admin Berita`, dan `Reporter`) memiliki tautan gerbang masuk yang berbeda, sedangkan alamat umum seperti `/login`, `/admin`, atau `/reporter` sebelum login akan menampilkan halaman 404.
+1. Buka peramban (*browser*) lalu akses **alamat gerbang masuk khusus sesuai peran akun Anda** yang diberikan oleh Super Admin/Diskominfo (`https://<domain-portal>/<gerbang-peran>`). Demi keamanan, setiap peran (`Super Admin`, `Admin Berita`, `Admin Pengumuman`, dan `Reporter`) memiliki tautan gerbang masuk yang berbeda, sedangkan alamat umum seperti `/login`, `/admin`, atau `/reporter` sebelum login akan menampilkan halaman 404.
 2. Masukkan **Alamat Email** kedinasan yang telah didaftarkan oleh Super Admin (contoh: `nama@sukabumikota.go.id`). Pastikan Anda menggunakan gerbang yang sesuai dengan peran akun Anda.
 3. Masukkan **Kata Sandi** Anda. Anda dapat menekan ikon **mata** di sisi kanan kolom sandi untuk menampilkan atau menyembunyikan ketikan.
 4. *(Opsional)* Centang kotak **Ingatkan saya** jika Anda menggunakan perangkat kerja pribadi/kantor yang aman agar sesi login berlaku selama **7 hari** dan tidak perlu masuk ulang setiap hari. Jika tidak dicentang, sesi login berlaku selama **1 hari**.
 5. Klik tombol **Masuk ke Portal**.
    - Akun `REPORTER` akan diarahkan ke halaman **Berita Saya** (`/reporter/berita`).
+   - Akun `ADMIN_PENGUMUMAN` akan diarahkan ke halaman **Pengumuman** (`/admin/pengumuman`).
    - Akun `ADMIN_BERITA` dan `SUPER_ADMIN` akan diarahkan ke halaman **Dashboard** (`/admin`).
 
 > **Perlindungan Keamanan Login**: Apabila terjadi **5 kali percobaan gagal** (email atau kata sandi salah) dalam rentang **15 menit**, sistem akan mengunci sementara akses masuk dan menampilkan kotak peringatan merah disertai **hitung mundur waktu tunggu secara *real-time* (`MM:SS`)**, misalnya *"Terlalu banyak percobaan gagal. Silakan coba lagi dalam 14:59."* Tunggu hingga hitung mundur selesai sebelum mencoba kembali, atau gunakan tautan **Lupa kata sandi?** (lihat Subbab 2.5) / hubungi Super Admin apabila lupa kata sandi. Apabila Anda mengubah isi kolom **Alamat Email** (misalnya untuk masuk menggunakan akun lain), pesan peringatan dan timer hitung mundur akan otomatis hilang.
@@ -66,11 +68,11 @@ Pada kondisi tertentu, sistem akan otomatis mengarahkan Anda ke halaman **Perbar
 
 Anda dapat memperbarui foto profil atau mengganti kata sandi kapan saja:
 1. Klik kartu nama profil Anda di **pojok kiri bawah sidebar**.
-2. Pilih menu **Edit Profil** (membuka `/reporter/profil` untuk Reporter atau `/admin/profil` untuk Admin Berita & Super Admin).
+2. Pilih menu **Edit Profil** (membuka `/reporter/profil` untuk Reporter atau `/admin/profil` untuk Admin Berita, Admin Pengumuman, & Super Admin).
 3. Pada halaman **Pengaturan Profil**, tersedia panel berikut:
    - **Informasi Profil & Foto Profil (Avatar)**:
-     - **Foto Profil**: Unggah atau ganti foto profil Anda (format **JPG, PNG, atau WebP**, ukuran maksimal **5 MB**), atau hapus foto untuk kembali menampilkan inisial nama. Foto profil otomatis tersinkronisasi pada sidebar dan atribusi penulis berita.
-     - **Nama Lengkap**: Khusus peran **`SUPER_ADMIN`** dapat mengubah nama lengkapnya secara mandiri. Untuk peran **`REPORTER`** dan **`ADMIN_BERITA`**, kolom Nama Lengkap **dikunci** (*read-only*) demi konsistensi identitas penulis; hubungi Super Admin apabila perlu perbaikan nama.
+     - **Foto Profil**: Unggah atau ganti foto profil Anda (format **JPG, PNG, atau WebP**, ukuran maksimal **5 MB**), atau hapus foto untuk kembali menampilkan inisial nama. Foto profil otomatis tersinkronisasi pada sidebar serta atribusi penulis berita, pengumuman, dan penerbit dokumen transparansi.
+     - **Nama Lengkap**: Khusus peran **`SUPER_ADMIN`** dapat mengubah nama lengkapnya secara mandiri. Untuk peran **`REPORTER`**, **`ADMIN_BERITA`**, dan **`ADMIN_PENGUMUMAN`**, kolom Nama Lengkap **dikunci** (*read-only*) demi konsistensi identitas penulis/penerbit; hubungi Super Admin apabila perlu perbaikan nama.
      - **Alamat Email & Peran**: Bersifat tetap dan hanya dapat diubah oleh Super Admin.
    - **Ubah Kata Sandi**: Masukkan *Kata Sandi Saat Ini*, *Kata Sandi Baru* (minimal 8 karakter, kombinasi huruf dan angka, tidak mengulang sandi lama), dan *Konfirmasi Kata Sandi Baru*, lalu simpan.
    - **Keamanan 2 Langkah — Google Authenticator (Khusus `SUPER_ADMIN`)**: Tersedia kartu pengaturan TOTP pada `/admin/profil` untuk mengamankan aksi sensitif di Manajemen User (rincian pada Bab 6.6).
@@ -234,12 +236,21 @@ Untuk membuka manajemen kategori, klik tombol **Kelola Kategori** di kanan atas 
 
 ### 4.4. Batasan Hak Akses Peran `ADMIN_BERITA`
 
-Sesuai konfigurasi hak akses sistem, peran `ADMIN_BERITA` difokuskan khusus pada operasional redaksi berita dan **tidak memiliki akses** ke menu berikut (khusus `SUPER_ADMIN`):
-- **Pengumuman** (`/admin/pengumuman`)
-- **Transparansi Dokumen** (`/admin/transparansi`)
-- **Banner Beranda** (`/admin/banner`)
-- **Pengaturan Beranda & Halaman Profil Kota** (`/admin/pengaturan`)
-- **Manajemen User** (`/admin/users`)
+Sesuai konfigurasi hak akses sistem, peran `ADMIN_BERITA` difokuskan khusus pada operasional redaksi berita dan **tidak memiliki akses** ke menu berikut:
+- **Pengumuman** (`/admin/pengumuman`) *(khusus `SUPER_ADMIN` & `ADMIN_PENGUMUMAN`)*
+- **Transparansi Dokumen** (`/admin/transparansi`) *(khusus `SUPER_ADMIN` & `ADMIN_PENGUMUMAN`)*
+- **Banner Beranda** (`/admin/banner`) *(khusus `SUPER_ADMIN`)*
+- **Pengaturan Beranda & Halaman Profil Kota** (`/admin/pengaturan`) *(khusus `SUPER_ADMIN`)*
+- **Manajemen User** (`/admin/users`) *(khusus `SUPER_ADMIN`)*
+
+### 4.5. Panduan Operasional Peran `ADMIN_PENGUMUMAN`
+
+Peran `ADMIN_PENGUMUMAN` difokuskan khusus untuk mempublikasikan pengumuman resmi instansi dan katalog dokumen keterbukaan informasi daerah:
+- **Menu yang Dapat Diakses**:
+  1. **Pengumuman** (`/admin/pengumuman`) — membuat, menyunting, pratinjau (termasuk draf), menerbitkan, menurunkan tayang, dan menghapus pengumuman resmi (panduan rinci pada **Bab 6.2**).
+  2. **Transparansi Dokumen** (`/admin/transparansi`) — mengunggah, menyunting, pratinjau PDF, menerbitkan, menurunkan tayang, dan menghapus dokumen transparansi CMS (panduan rinci pada **Bab 6.3**).
+  3. **Edit Profil** (`/admin/profil`) — memperbarui foto profil dan mengganti kata sandi mandiri (nama lengkap dikunci dan dikelola oleh Super Admin).
+- **Batasan Akses**: Peran `ADMIN_PENGUMUMAN` **tidak memiliki akses** ke Dashboard (`/admin`), Berita & Kategori (`/admin/berita`), Banner Beranda (`/admin/banner`), Pengaturan Beranda/Profil Kota (`/admin/pengaturan`), Manajemen User (`/admin/users`), maupun Portal Reporter (`/reporter/*`). Setiap percobaan akses ke rute tersebut otomatis dialihkan kembali ke `/admin/pengumuman`.
 
 ---
 
@@ -269,7 +280,7 @@ Sesuai konfigurasi hak akses sistem, peran `ADMIN_BERITA` difokuskan khusus pada
 | **Membuka `/login`, `/admin`, atau `/reporter` sebelum masuk menampilkan halaman 404** | Demi keamanan, alamat masuk umum dinonaktifkan dan setiap peran memiliki tautan gerbang masuk acak masing-masing. | Gunakan alamat gerbang masuk khusus sesuai peran akun Anda (`https://<domain-portal>/<gerbang-peran>`) yang diberikan oleh Super Admin/Diskominfo. |
 | **Gagal masuk dengan pesan *"Terlalu banyak percobaan gagal. Silakan coba lagi dalam MM:SS."*** | Salah memasukkan email/sandi sebanyak 5 kali dalam 15 menit. | Pantau hitung mundur *real-time* hingga `00:00` lalu coba masuk kembali dengan hati-hati. Jika ingin masuk memakai akun lain, ubah isi kolom **Alamat Email** agar peringatan dan timer hilang otomatis. Jika lupa kata sandi, gunakan tautan **Lupa kata sandi?** atau hubungi Super Admin. |
 | **Tautan reset kata sandi dari email tidak bisa dipakai / kedaluwarsa** | Tautan reset hanya berlaku **30 menit** dan bersifat **sekali pakai**. | Buka kembali gerbang masuk sesuai peran akun Anda lalu klik **Lupa kata sandi?** untuk meminta tautan reset baru melalui email. |
-| **Kolom Nama Lengkap di halaman Edit Profil tidak bisa diubah** | Akun berstatus `REPORTER` atau `ADMIN_BERITA` (nama lengkap dikunci untuk konsistensi atribusi berita). | Hubungi **Super Admin** untuk memperbarui nama lengkap Anda melalui menu **Manajemen User**. |
+| **Kolom Nama Lengkap di halaman Edit Profil tidak bisa diubah** | Akun berstatus `REPORTER`, `ADMIN_BERITA`, atau `ADMIN_PENGUMUMAN` (nama lengkap dikunci untuk konsistensi atribusi penulis/penerbit). | Hubungi **Super Admin** untuk memperbarui nama lengkap Anda melalui menu **Manajemen User**. |
 | **Perangkat Google Authenticator (`SUPER_ADMIN`) hilang atau tidak bisa diakses** | Verifikasi *step-up* TOTP aktif pada akun Super Admin sehingga aksi sensitif Manajemen User meminta kode 6 digit. | Hubungi tim IT / administrator server untuk menonaktifkan TOTP sementara melalui perintah CLI `pnpm run reset:totp -- <email_super_admin>`, lalu daftarkan ulang Google Authenticator di `/admin/profil`. |
 | **Diarahkan paksa ke halaman *Perbarui Kata Sandi* saat baru login** | Akun memakai sandi awal/sementara atau masa berlaku sandi (30 hari) sudah habis. | Buat kata sandi baru (minimal 8 karakter, huruf + angka, berbeda dari sandi-sandi sebelumnya) pada halaman tersebut. |
 | **Reporter tidak bisa menekan ikon Edit atau Hapus pada berita miliknya** | Status berita sedang **Diserahkan** atau sudah **Diterbitkan**. | Untuk berita berstatus *Diserahkan*, klik tombol **Tarik Naskah** (ikon panah melengkung kuning) agar kembali ke *Draf*. Untuk berita yang sudah *Diterbitkan*, koordinasikan dengan Admin Berita. |
@@ -294,19 +305,19 @@ Berbeda dari `ADMIN_BERITA` yang menampilkan 3 kartu ringkasan berita, halaman *
 
 Di bawah kartu ringkasan tersedia **Grafik Statistik Kunjungan** (filter **7 Hari**, **30 Hari**, dan **1 Tahun**) serta **5 Berita Terpopuler Bulan Ini**. Apabila kredensial Google Analytics 4 belum dihubungkan di server, dashboard menampilkan spanduk pemberitahuan kuning yang menandakan bahwa angka kunjungan dan berita terpopuler masih berupa data simulasi.
 
-### 6.2. Manajemen Pengumuman (`/admin/pengumuman`)
+### 6.2. Manajemen Pengumuman (`/admin/pengumuman` — `SUPER_ADMIN` & `ADMIN_PENGUMUMAN`)
 
 Menu **Pengumuman** digunakan untuk mempublikasikan surat edaran, jadwal layanan, maupun pengumuman resmi Pemkot Sukabumi:
-1. **Menambah Pengumuman**: Klik tombol **Tambah Pengumuman**, lalu isi **Judul Pengumuman**, **Nomor Pengumuman** *(opsional)*, **Isi Pengumuman** (editor teks), **Tanggal & Waktu Publikasi (WIB)**, **Thumbnail** *(opsional, JPG/PNG/WebP maks. 5 MB)*, dan **Lampiran PDF** *(wajib saat menerbitkan, format PDF maks. 10 MB)*.
+1. **Menambah Pengumuman**: Klik tombol **Tambah Pengumuman**, lalu isi **Judul Pengumuman**, **Nomor Pengumuman** *(opsional)*, **Isi Pengumuman** (editor teks), **Tanggal & Waktu Publikasi (WIB)**, **Thumbnail** *(opsional, JPG/PNG/WebP maks. 5 MB)*, dan **Lampiran PDF** *(wajib saat menerbitkan, format PDF maks. 10 MB)*. Nama, peran, dan foto profil penulis otomatis tercatat dari akun yang sedang login dan tampil di tabel admin maupun halaman detail publik (`/pengumuman/[slug]`).
 2. **Menyimpan & Menerbitkan**: Pilih status **Draf** untuk menyimpan sementara tanpa menayangkan ke publik, atau **Diterbitkan** untuk langsung menayangkan di halaman `/pengumuman`.
-3. **Pratinjau, Sunting, Turunkan Tayang, & Hapus**: Gunakan pencarian dan filter status pada tabel untuk mencari pengumuman. Setiap baris menyediakan aksi **Pratinjau** (termasuk pratinjau draf khusus `SUPER_ADMIN`), **Edit**, **Turunkan Tayang** (mengembalikan pengumuman tayang ke status *Draf*), dan **Hapus** (menghapus data beserta berkas thumbnail/PDF-nya).
+3. **Pratinjau, Sunting, Turunkan Tayang, & Hapus**: Gunakan pencarian dan filter status pada tabel untuk mencari pengumuman. Setiap baris menyediakan aksi **Pratinjau** (termasuk pratinjau draf bagi `SUPER_ADMIN` & `ADMIN_PENGUMUMAN`), **Edit**, **Turunkan Tayang** (mengembalikan pengumuman tayang ke status *Draf*), dan **Hapus** (menghapus data beserta berkas thumbnail/PDF-nya).
 
-### 6.3. Manajemen Transparansi Dokumen (`/admin/transparansi`)
+### 6.3. Manajemen Transparansi Dokumen (`/admin/transparansi` — `SUPER_ADMIN` & `ADMIN_PENGUMUMAN`)
 
-Menu **Transparansi** mengelola katalog dokumen keterbukaan informasi & pengelolaan keuangan daerah yang tampil di seksi Transparansi beranda:
-1. **Menambah Dokumen**: Klik **Tambah Dokumen**, lalu lengkapi **Judul Dokumen**, **Deskripsi Program/Ringkasan**, **Tanggal Pemberlakuan** (tidak boleh melebihi tanggal hari ini WIB), dan unggah **Berkas Dokumen PDF** (format `.pdf`, ukuran maksimal **25 MB**).
+Menu **Transparansi Dokumen** mengelola katalog dokumen keterbukaan informasi daerah yang tampil (lengkap dengan kotak pencarian dan paginasi) di seksi Transparansi beranda:
+1. **Menambah Dokumen**: Klik **Tambah Dokumen**, lalu lengkapi **Judul Dokumen**, **Tanggal Publikasi** (tidak boleh melebihi tanggal hari ini WIB), **Deskripsi Program** *(opsional)*, dan unggah **Berkas Dokumen PDF** (format `.pdf`, ukuran maksimal **25 MB**). Kolom **Penerbit** terisi otomatis dari akun admin yang sedang aktif dan dipertahankan saat dokumen disunting.
 2. **Status Publikasi**: Pilih **Diterbitkan** agar dokumen langsung tampil di portal publik dan dapat dibuka melalui penampil PDF bawaan, atau **Draf** untuk menyimpannya secara internal terlebih dahulu.
-3. **Pengelolaan Tabel**: Gunakan pencarian judul, filter status, serta tombol **Pratinjau PDF**, **Edit**, **Turunkan Tayang**, dan **Hapus** pada kolom aksi.
+3. **Pengelolaan Tabel & Arsip**: Gunakan pencarian (judul, deskripsi, atau penerbit), filter status, serta tombol **Pratinjau PDF**, **Edit**, **Turunkan Tayang**, dan **Hapus** pada kolom aksi. Dokumen arsip lama hasil migrasi WordPress (`is_archive = TRUE`) tampil di portal publik namun sengaja disembunyikan dari tabel CMS agar tidak terhapus secara tidak sengaja.
 
 ### 6.4. Manajemen Banner Beranda (`/admin/banner`)
 
@@ -338,12 +349,12 @@ Menu **Manajemen User** digunakan oleh `SUPER_ADMIN` untuk menambah akun staf ba
 #### A. Hierarki Super Admin Utama vs Super Admin 2
 Untuk menjaga keamanan tata kelola akun tingkat tertinggi, sistem membagi peran `SUPER_ADMIN` ke dalam dua tingkatan:
 - **Super Admin Utama**: Hanya boleh ada **1 akun** di seluruh sistem (ditandai dengan lencana hijau **`Utama`** di samping lencana **`Super Admin`** pada kolom Jabatan). Memegang kewenangan penuh atas seluruh akun, termasuk pengelolaan sesama `SUPER_ADMIN`.
-- **Super Admin 2 (Cadangan Operasional)**: Akun `SUPER_ADMIN` tambahan yang dibuat oleh Super Admin Utama (tanpa lencana `Utama`). Dapat menjalankan seluruh operasional portal harian serta mengelola akun `ADMIN_BERITA` dan `REPORTER`, namun tidak dapat mengutak-atik akun `SUPER_ADMIN` lain.
+- **Super Admin 2 (Cadangan Operasional)**: Akun `SUPER_ADMIN` tambahan yang dibuat oleh Super Admin Utama (tanpa lencana `Utama`). Dapat menjalankan seluruh operasional portal harian serta mengelola akun `ADMIN_BERITA`, `ADMIN_PENGUMUMAN`, dan `REPORTER`, namun tidak dapat mengutak-atik akun `SUPER_ADMIN` lain.
 
 | Aksi / Kewenangan | Super Admin Utama (`Utama`) | Super Admin 2 |
 | :--- | :---: | :---: |
 | **Akses seluruh menu CMS (Berita, Pengumuman, Transparansi, Banner, Pengaturan)** | Ya | Ya |
-| **Mengelola akun `ADMIN_BERITA` dan `REPORTER` (Tambah, Edit, Reset Sandi, Nonaktifkan, Hapus)** | Ya | Ya |
+| **Mengelola akun `ADMIN_BERITA`, `ADMIN_PENGUMUMAN`, dan `REPORTER` (Tambah, Edit, Reset Sandi, Nonaktifkan, Hapus)** | Ya | Ya |
 | **Mengedit nama & email akun sendiri** | Ya | Ya |
 | **Membuat akun `SUPER_ADMIN` baru atau mempromosikan user menjadi `SUPER_ADMIN`** | Ya *(wajib konfirmasi sandi)* | Tidak *(opsi `Super Admin` disembunyikan)* |
 | **Mengedit, mereset sandi, menonaktifkan, atau menghapus akun `SUPER_ADMIN` lain** | Ya *(kecuali akun Utama)* | Tidak *(tombol aksi dinonaktifkan)* |
@@ -351,11 +362,11 @@ Untuk menjaga keamanan tata kelola akun tingkat tertinggi, sistem membagi peran 
 #### B. Menambah User Baru & Konfirmasi Ulang Kata Sandi (*Re-authentication*)
 1. Klik tombol hijau **Tambah User Baru** di kanan atas halaman **Manajemen User**.
 2. Isi **Nama Lengkap**, **Alamat Email** kedinasan, pilih **Jabatan**, lalu isi **Kata Sandi Sementara** (atau klik **Buat Sandi Acak**).
-   - Bagi **Super Admin 2**, pilihan jabatan hanya menampilkan **Reporter** dan **Admin Berita** (opsi **Super Admin** disembunyikan).
+   - Bagi **Super Admin 2**, pilihan jabatan menampilkan **Reporter**, **Admin Berita**, dan **Admin Pengumuman** (opsi **Super Admin** disembunyikan).
 3. **Khusus Super Admin Utama saat memilih jabatan `Super Admin`**:
    - Sistem akan menampilkan kotak peringatan keamanan serta kolom wajib **Konfirmasi Kata Sandi Anda (Super Admin Utama)** lengkap dengan tombol ikon mata untuk menampilkan/menyembunyikan sandi.
    - Masukkan kata sandi login Anda saat ini untuk memverifikasi identitas. Jika sandi konfirmasi kosong atau salah, pembuatan akun akan ditolak.
-   - Untuk pembuatan akun **`Admin Berita`** dan **`Reporter`**, kolom konfirmasi sandi ini **tidak muncul** dan tidak diperlukan.
+   - Untuk pembuatan akun **`Admin Berita`**, **`Admin Pengumuman`**, dan **`Reporter`**, kolom konfirmasi sandi ini **tidak muncul** dan tidak diperlukan.
 4. Klik **Simpan Akun**. Setelah berhasil, dialog **Akun Baru Berhasil Dibuat** akan menampilkan ringkasan kredensial sementara (termasuk **Peran** dan **URL Login khusus gerbang peran** akun tersebut) beserta tombol **Salin Info Login**. Pengguna baru wajib mengganti sandi saat pertama kali masuk.
 
 #### C. Mengedit Data, Mempromosikan Jabatan, Reset Sandi, & Status Akun

@@ -163,6 +163,10 @@ async function ensureTransparansiTable(): Promise<void> {
   `);
   await pool.query(`
     ALTER TABLE public.transparansi
+      ALTER COLUMN description SET DEFAULT ''
+  `);
+  await pool.query(`
+    ALTER TABLE public.transparansi
       ADD COLUMN IF NOT EXISTS is_archive BOOLEAN NOT NULL DEFAULT FALSE
   `);
   await pool.query(`
@@ -536,6 +540,7 @@ export async function deleteTransparansiAction(
 ): Promise<TransparansiMutationResult> {
   await requireRole(['SUPER_ADMIN', 'ADMIN_PENGUMUMAN']);
   try {
+    await ensureTransparansiTable();
     const numericId = Number(id);
     if (!Number.isFinite(numericId) || numericId <= 0) {
       return {
@@ -578,6 +583,7 @@ export async function unpublishTransparansiAction(
 ): Promise<TransparansiMutationResult> {
   await requireRole(['SUPER_ADMIN', 'ADMIN_PENGUMUMAN']);
   try {
+    await ensureTransparansiTable();
     const numericId = Number(id);
     if (!Number.isFinite(numericId) || numericId <= 0) {
       return {

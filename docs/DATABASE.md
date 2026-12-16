@@ -19,9 +19,9 @@ Aplikasi Portal Resmi Pemerintah Kota Sukabumi menggunakan **PostgreSQL** (skema
 
 | Kelompok | Daftar Tabel | Sumber Definisi |
 | :--- | :--- | :--- |
-| **1. Tabel Inti (Migrasi SQL Resmi)** | `users`, `sessions`, `password_histories`, `password_reset_tokens`, `categories`, `berita`, `berita_categories`, `profile_pages`, `pengumuman` | `migrations/001` s.d. `011` & `scripts/migrations.sql` |
-| **2. Tabel *Auto-Create* (Runtime / Seed)** | `site_settings`, `event_banners`, `transparansi` | `lib/site-settings/seed.ts`, `lib/banner/actions.ts`, `lib/transparansi/actions.ts` |
-| **3. Tabel Arsip Warisan (*Legacy WordPress*)** | `wp_posts`, `wp_postmeta`, `wp_terms`, `wp_term_taxonomy`, `wp_term_relationships` | Impor opsional dari dump arsip lama (*read-only fallback*) |
+| **1. Tabel Inti (Migrasi SQL Resmi)** | `users`, `sessions`, `password_histories`, `password_reset_tokens`, `categories`, `berita`, `berita_categories`, `profile_pages`, `pengumuman`, `transparansi` | `migrations/001` s.d. `014` & `scripts/migrations.sql` |
+| **2. Tabel *Auto-Create* (Runtime / Seed)** | `site_settings`, `event_banners` | `lib/site-settings/seed.ts`, `lib/banner/actions.ts` |
+| **3. Tabel Arsip Warisan (*Legacy WordPress*)** | `wp_posts`, `wp_postmeta`, `wp_terms`, `wp_term_taxonomy`, `wp_term_relationships`, `wp_users` | Impor opsional dari dump arsip lama (*read-only fallback*) |
 
 ---
 
@@ -35,6 +35,8 @@ erDiagram
     users ||--o{ password_histories : "menyimpan_riwayat"
     users ||--o{ password_reset_tokens : "meminta_reset_sandi"
     users |o--o{ berita : "menulis"
+    users |o--o{ pengumuman : "menerbitkan"
+    users |o--o{ transparansi : "menerbitkan"
     categories |o--o{ berita : "kategori_utama"
     berita ||--o{ berita_categories : "memiliki"
     categories ||--o{ berita_categories : "dikelompokkan_dalam"
@@ -127,6 +129,7 @@ erDiagram
         text thumbnail_url
         text attachment_url
         varchar status
+        int author_id FK
         timestamptz published_at
         timestamptz created_at
         timestamptz updated_at
@@ -170,6 +173,8 @@ erDiagram
         date effective_date
         varchar pdf_url
         varchar status
+        boolean is_archive
+        int author_id FK
         timestamptz created_at
         timestamptz updated_at
     }
@@ -182,7 +187,7 @@ erDiagram
 ### A. Autentikasi, Sesi, & RBAC
 
 #### 1. `public.users`
-- **Sumber definisi**: `migrations/004_create_users_and_sessions.sql`, `migrations/007_add_user_is_primary.sql`, `migrations/009_add_totp_step_up.sql`, dan `scripts/migrations.sql`
+- **Sumber definisi**: `migrations/004_create_users_and_sessions.sql`, `migrations/007_add_user_is_primary.sql`, `migrations/009_add_totp_step_up.sql`, `migrations/012_add_admin_pengumuman_role.sql`, dan `scripts/migrations.sql`
 - **Fungsi**: Menyimpan akun pengelola CMS beserta peran RBAC, penanda Super Admin Utama, foto profil, konfigurasi Google Authenticator (TOTP), status aktif, dan kontrol masa berlaku kata sandi.
 
 | Nama Kolom | Tipe Data | Constraint / Default | Keterangan |
@@ -191,7 +196,7 @@ erDiagram
 | `name` | `VARCHAR(150)` | `NOT NULL` | Nama lengkap / nama tampilan pengguna |
 | `email` | `VARCHAR(150)` | `NOT NULL`, `UNIQUE` | Alamat email login (disimpan huruf kecil) |
 | `password_hash` | `TEXT` | `NOT NULL` | Hash kata sandi bcrypt (12 *salt rounds*) |
-| `role` | `VARCHAR(30)` | `NOT NULL`, `CHECK (role IN ('SUPER_ADMIN', 'ADMIN_BERITA', 'REPORTER'))` | Peran hak akses pengguna |
+| `role` | `VARCHAR(30)` | `NOT NULL`, `CHECK (role IN ('SUPER_ADMIN', 'ADMIN_BERITA', 'ADMIN_PENGUMUMAN', 'REPORTER'))` | Peran hak akses pengguna |
 | `is_primary` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` | Penanda **Super Admin Utama** (dibatasi maksimal 1 baris `TRUE` oleh indeks unik parsial) |
 | `is_active` | `BOOLEAN` | `NOT NULL DEFAULT TRUE` | Status aktif/nonaktif akun |
 | `avatar_url` | `TEXT` | *Nullable* | Path foto profil pengguna (`/uploads/avatars/...`) |
@@ -303,8 +308,8 @@ erDiagram
 ### C. Informasi Publik & Pengaturan Situs
 
 #### 8. `public.pengumuman`
-- **Sumber definisi**: `migrations/006_create_pengumuman_table.sql`
-- **Fungsi**: Menyimpan data pengumuman resmi pemerintah kota beserta thumbnail dan berkas lampiran PDF.
+- **Sumber definisi**: `migrations/006_create_pengumuman_table.sql` dan `migrations/013_add_pengumuman_author_id.sql`
+- **Fungsi**: Menyimpan data pengumuman resmi pemerintah kota beserta thumbnail, berkas lampiran PDF, dan referensi akun penulis.
 
 | Nama Kolom | Tipe Data | Constraint / Default | Keterangan |
 | :--- | :--- | :--- | :--- |
@@ -316,6 +321,7 @@ erDiagram
 | `thumbnail_url` | `TEXT` | *Nullable* | Path gambar thumbnail (`/uploads/pengumuman/thumbnails/...`) |
 | `attachment_url` | `TEXT` | *Nullable* | Path lampiran PDF (`/uploads/pengumuman/lampiran/...`) |
 | `status` | `VARCHAR(20)` | `NOT NULL DEFAULT 'DRAFT'`, `CHECK (status IN ('DRAFT', 'PUBLISHED'))` | Status tayang pengumuman |
+| `author_id` | `INTEGER` | `REFERENCES public.users(id) ON DELETE SET NULL` | Referensi akun pembuat pengumuman (sinkron dengan nama, peran, & avatar) |
 | `published_at` | `TIMESTAMP WITH TIME ZONE` | *Nullable* | Waktu publikasi pengumuman |
 | `created_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL DEFAULT NOW()` | Waktu pembuatan data |
 | `updated_at` | `TIMESTAMP WITH TIME ZONE` | `NOT NULL DEFAULT NOW()` | Waktu pembaruan terakhir |
@@ -363,18 +369,20 @@ erDiagram
 | `created_at` | `TIMESTAMP WITHOUT TIME ZONE` | `DEFAULT CURRENT_TIMESTAMP` | Waktu pembuatan banner |
 
 #### 12. `public.transparansi`
-- **Sumber definisi**: *Auto-create* via `ensureTransparansiTable()` di `lib/transparansi/actions.ts`
-- **Fungsi**: Menyimpan katalog dokumen keterbukaan informasi/transparansi publik berbentuk PDF.
+- **Sumber definisi**: `migrations/014_create_transparansi_table.sql` (disertai *auto-create* fallback via `ensureTransparansiTable()` di `lib/transparansi/actions.ts`)
+- **Fungsi**: Menyimpan katalog dokumen keterbukaan informasi/transparansi publik berbentuk PDF, termasuk penanda arsip migrasi WordPress (`is_archive`) dan referensi akun penerbit (`author_id`).
 
 | Nama Kolom | Tipe Data | Constraint / Default | Keterangan |
 | :--- | :--- | :--- | :--- |
 | `id` | `SERIAL` | `PRIMARY KEY` | ID unik dokumen |
 | `title` | `VARCHAR(255)` | `NOT NULL` | Judul dokumen transparansi |
 | `slug` | `VARCHAR(255)` | `UNIQUE`, `NOT NULL` | Slug unik dokumen |
-| `description` | `TEXT` | `NOT NULL` | Ringkasan/keterangan dokumen |
-| `effective_date` | `DATE` | `NOT NULL` | Tanggal efektif/terbit dokumen |
-| `pdf_url` | `VARCHAR(500)` | `NOT NULL` | Path berkas PDF (`/uploads/transparansi/...`) |
+| `description` | `TEXT` | `NOT NULL DEFAULT ''` | Ringkasan/keterangan dokumen (opsional pada formulir CMS) |
+| `effective_date` | `DATE` | `NOT NULL` | Tanggal publikasi dokumen |
+| `pdf_url` | `VARCHAR(500)` | `NOT NULL` | Path berkas PDF (`/uploads/transparansi/...` atau `/wp-content/uploads/...` untuk arsip) |
 | `status` | `VARCHAR(20)` | `DEFAULT 'PUBLISHED'`, `CHECK (status IN ('DRAFT', 'PUBLISHED'))` | Status publikasi dokumen |
+| `is_archive` | `BOOLEAN` | `NOT NULL DEFAULT FALSE` | Penanda arsip hasil impor WordPress (`TRUE`: tampil di portal publik, terlindungi dari ubah/hapus di panel CMS) |
+| `author_id` | `INTEGER` | `REFERENCES public.users(id) ON DELETE SET NULL` | Referensi akun penerbit dokumen pada `public.users` |
 | `created_at` | `TIMESTAMPTZ` | `DEFAULT CURRENT_TIMESTAMP` | Waktu unggah dokumen |
 | `updated_at` | `TIMESTAMPTZ` | `DEFAULT CURRENT_TIMESTAMP` | Waktu pembaruan terakhir |
 
@@ -400,14 +408,18 @@ Selain indeks otomatis dari `PRIMARY KEY` dan `UNIQUE` (seperti `users.email`, `
 | `idx_password_reset_tokens_expires_at` | `public.password_reset_tokens` | `(expires_at)` | `010_create_password_reset_tokens.sql` | Pembersihan dan pengecekan token reset yang telah kedaluwarsa |
 | `idx_pengumuman_status_published_at` | `public.pengumuman` | `(status, published_at DESC)` | `006_create_pengumuman_table.sql` | Daftar pengumuman publik berstatus tayang |
 | `idx_pengumuman_created_at` | `public.pengumuman` | `(created_at DESC)` | `006_create_pengumuman_table.sql` | Daftar manajemen pengumuman pada panel admin |
+| `idx_pengumuman_author_id` | `public.pengumuman` | `(author_id)` | `013_add_pengumuman_author_id.sql` | Join nama, peran, & avatar penulis pengumuman |
+| `idx_transparansi_author_id` | `public.transparansi` | `(author_id)` | `014_create_transparansi_table.sql` | Join nama, peran, & avatar penerbit dokumen transparansi |
+| `idx_transparansi_status_effective_date` | `public.transparansi` | `(status, effective_date DESC)` | `014_create_transparansi_table.sql` | Daftar publik dokumen transparansi terurut tanggal publikasi terbaru |
 
 ---
 
 ## 5. Catatan Tabel Arsip Warisan (*Legacy WordPress*)
 
-Untuk menjaga kesinambungan arsip berita dan pengumuman lama dari portal WordPress sebelumnya, aplikasi mendukung pembacaan *read-only* terhadap 5 tabel warisan berikut (apabila tersedia di database):
+Untuk menjaga kesinambungan arsip berita, pengumuman, dan dokumen transparansi lama dari portal WordPress sebelumnya, aplikasi mendukung pembacaan *read-only* terhadap tabel warisan berikut (apabila tersedia di database):
 
 - `wp_posts` — Menyimpan judul (`post_title`), slug (`post_name`), isi (`post_content`), status (`post_status`), tanggal (`post_date`), dan URL media (`guid`).
+- `wp_users` *(opsional)* — Digunakan sebagai sumber fallback nama penulis (`display_name`) pada halaman detail arsip pengumuman lama.
 - `wp_postmeta` — Digunakan untuk menelusuri gambar unggulan (*featured image*) melalui kunci `_thumbnail_id`.
 - `wp_terms`, `wp_term_taxonomy`, dan `wp_term_relationships` — Digunakan untuk memetakan kategori arsip lama (termasuk pemisahan kategori `pengumuman`).
 

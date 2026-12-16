@@ -7,7 +7,7 @@ Dokumen Serah Terima Teknis — Dinas Komunikasi dan Informatika (Diskominfo) Ko
 
 ## 1. Ringkasan Sistem & Tech Stack
 
-Portal Resmi Pemerintah Kota Sukabumi merupakan aplikasi web *full-stack* berbasis Next.js App Router yang menyediakan portal informasi publik (berita, pengumuman, profil kota, dokumen transparansi, banner kegiatan) sekaligus panel CMS internal dengan kontrol akses berbasis peran (*Role-Based Access Control* / RBAC: `SUPER_ADMIN`, `ADMIN_BERITA`, dan `REPORTER`).
+Portal Resmi Pemerintah Kota Sukabumi merupakan aplikasi web *full-stack* berbasis Next.js App Router yang menyediakan portal informasi publik (berita, pengumuman, profil kota, dokumen transparansi, banner kegiatan) sekaligus panel CMS internal dengan kontrol akses berbasis peran (*Role-Based Access Control* / RBAC: `SUPER_ADMIN`, `ADMIN_BERITA`, `ADMIN_PENGUMUMAN`, dan `REPORTER`).
 
 | Komponen | Teknologi / Versi (dari `package.json`) | Keterangan |
 | :--- | :--- | :--- |
@@ -119,13 +119,12 @@ Aplikasi menentukan penggunaan SSL PostgreSQL secara otomatis berdasarkan host t
 Berdasarkan audit langsung terhadap kueri SQL pada kode aplikasi (`app/` dan `lib/`) dibandingkan dengan berkas di folder `migrations/`, terdapat **tiga kelompok tabel** yang perlu dipahami tim IT sebelum menjalankan migrasi:
 
 1. **Tabel yang sudah tercakup dalam berkas migrasi `.sql` (`migrations/` & `scripts/migrations.sql`)**:
-   - `public.categories`, `public.berita` (termasuk tipe enum `"NewsStatus"`), `public.berita_categories`, `public.profile_pages`, `public.users`, `public.sessions`, `public.password_histories`, `public.password_reset_tokens`, dan `public.pengumuman`.
+   - `public.categories`, `public.berita` (termasuk tipe enum `"NewsStatus"`), `public.berita_categories`, `public.profile_pages`, `public.users`, `public.sessions`, `public.password_histories`, `public.password_reset_tokens`, `public.pengumuman`, dan `public.transparansi`.
 2. **Tabel yang belum memiliki berkas `.sql` di `migrations/`, namun dibuat otomatis (*auto-create*) oleh kode aplikasi / skrip seed**:
    - `public.site_settings` — dibuat otomatis saat menjalankan `lib/site-settings/seed.ts`.
    - `public.event_banners` — dibuat otomatis oleh fungsi `ensureEventBannersTable()` di `lib/banner/actions.ts`.
-   - `public.transparansi` — dibuat otomatis oleh fungsi `ensureTransparansiTable()` di `lib/transparansi/actions.ts`.
 3. **Tabel arsip warisan yang BELUM memiliki berkas migrasi `.sql` di `migrations/` (opsional untuk arsip lama, berasal dari dump WordPress)**:
-   - **Tabel arsip warisan WordPress (`wp_posts`, `wp_postmeta`, `wp_terms`, `wp_term_taxonomy`, `wp_term_relationships`, serta opsional `wp_users`)** — Digunakan oleh `lib/db/news-public.ts`, `lib/announcements.ts`, dan `lib/berita/slug.ts` sebagai sumber arsip berita & pengumuman lama (*legacy fallback* / `UNION ALL`). Tabel-tabel ini **aman bila belum ada saat server baru pertama kali dinyalakan**, karena kueri publik otomatis jatuh kembali (*fallback*) ke tabel CMS (`public.berita` dan `public.pengumuman`). Apabila instansi ingin menampilkan arsip lama dari WordPress saat *go-live*, ikuti panduan konversi pada **Bagian 4.4**.
+   - **Tabel arsip warisan WordPress (`wp_posts`, `wp_postmeta`, `wp_terms`, `wp_term_taxonomy`, `wp_term_relationships`, serta opsional `wp_users`)** — Digunakan oleh `lib/db/news-public.ts`, `lib/announcements.ts`, `lib/berita/slug.ts`, dan `scripts/import-wp-transparansi.mjs` sebagai sumber arsip berita, pengumuman, & dokumen transparansi lama (*legacy fallback* / `UNION ALL`). Tabel-tabel ini **aman bila belum ada saat server baru pertama kali dinyalakan**, karena kueri publik otomatis jatuh kembali (*fallback*) ke tabel CMS (`public.berita` dan `public.pengumuman`). Apabila instansi ingin menampilkan arsip lama dari WordPress saat *go-live*, ikuti panduan konversi pada **Bagian 4.4**.
 
 ### 4.2. Membuat Database Baru (Opsional jika Belum Ada)
 
@@ -164,11 +163,12 @@ psql "$DATABASE_URL" -f migrations/006_create_pengumuman_table.sql
 
 # 6. Terapkan migrasi tambahan & optimasi: indeks publik berita, public.berita_categories,
 #    kolom foto profil (users.avatar_url), kolom Google Authenticator (TOTP), kolom uuid public.berita,
-#    dan kolom author_id pada public.pengumuman
+#    kolom author_id pada public.pengumuman, dan tabel public.transparansi (beserta is_archive & author_id)
 psql "$DATABASE_URL" -f scripts/migrations.sql
 psql "$DATABASE_URL" -f migrations/009_add_totp_step_up.sql
 psql "$DATABASE_URL" -f migrations/011_add_berita_uuid.sql
 psql "$DATABASE_URL" -f migrations/013_add_pengumuman_author_id.sql
+psql "$DATABASE_URL" -f migrations/014_create_transparansi_table.sql
 
 # 7. Buat tabel public.site_settings dan isi konfigurasi bawaan beranda/header/footer
 pnpm run seed:settings
@@ -219,10 +219,10 @@ pgloader wp_to_pg.load
 3. **Salin arsip media WordPress terbaru** ke `public/wp-content/uploads/` di server aplikasi (misalnya via `rsync -avz` dari server WordPress lama) agar gambar berita lama dan lampiran tetap tampil.
 4. **(Opsional) Impor dokumen Transparansi dari arsip `public/wp-content/uploads/`**:
 ```bash
-# Simulasi terlebih dahulu tanpa menulis ke DB / menyalin file
+# Simulasi terlebih dahulu tanpa menulis ke DB
 node scripts/import-wp-transparansi.mjs --dry-run
 
-# Eksekusi impor ke public/uploads/transparansi/ dan tabel public.transparansi
+# Eksekusi impor arsip ke tabel public.transparansi (is_archive = TRUE, merujuk berkas di /wp-content/uploads/...)
 node scripts/import-wp-transparansi.mjs
 ```
 

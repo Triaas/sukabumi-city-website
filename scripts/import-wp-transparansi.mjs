@@ -35,28 +35,30 @@ const EXCLUDED_PENGUMUMAN_RE =
 const TRANSPARANSI_KEYWORD_RE =
   /apbd|rkpd|rpjmd|rpjpd|rpd|renja|renstra|perda|perwal|kepwal|rlppd|lppd|lkpd|lakip|lkip|sakip|neraca|calk|kua|ppas|dpa|dppa|rka|lra|bmd|rup|opini|bpk|bumd|hibah|bansos|bagan unit organisasi|standar harga|pelaporan tindak pidana korupsi|kegiatan strategis|program kerja|peta potensi|keuangan|anggaran|pendapatan|belanja|pembiayaan/i;
 
-function loadEnvLocal() {
-  const envPath = path.join(WORKSPACE_ROOT, '.env.local');
-  if (!fs.existsSync(envPath)) return;
-  const content = fs.readFileSync(envPath, 'utf8');
-  for (const line of content.split(/\r?\n/)) {
-    const match = line.match(/^([^#=]+)=(.*)$/);
-    if (!match) continue;
-    const key = match[1].trim();
-    if (process.env[key]) continue;
-    let val = match[2].trim();
-    if (
-      (val.startsWith('"') && val.endsWith('"')) ||
-      (val.startsWith("'") && val.endsWith("'"))
-    ) {
-      val = val.slice(1, -1);
+function loadEnvFiles() {
+  for (const filename of ['.env.local', '.env']) {
+    const envPath = path.join(WORKSPACE_ROOT, filename);
+    if (!fs.existsSync(envPath)) continue;
+    const content = fs.readFileSync(envPath, 'utf8');
+    for (const line of content.split(/\r?\n/)) {
+      const match = line.match(/^([^#=]+)=(.*)$/);
+      if (!match) continue;
+      const key = match[1].trim();
+      if (process.env[key]) continue;
+      let val = match[2].trim();
+      if (
+        (val.startsWith('"') && val.endsWith('"')) ||
+        (val.startsWith("'") && val.endsWith("'"))
+      ) {
+        val = val.slice(1, -1);
+      }
+      process.env[key] = val;
     }
-    process.env[key] = val;
   }
 }
 
 function createPool() {
-  loadEnvLocal();
+  loadEnvFiles();
   const connectionString = process.env.DATABASE_URL?.trim();
   const localHosts = new Set(['localhost', '127.0.0.1', '::1']);
   if (connectionString) {
@@ -90,7 +92,18 @@ function parseIndoDate(raw) {
   if (!m) return null;
   const mon = MONTHS_ID[m[2]];
   if (!mon) return null;
-  const day = String(parseInt(m[1], 10)).padStart(2, '0');
+  const yearNum = parseInt(m[3], 10);
+  const monthNum = parseInt(mon, 10);
+  const dayNum = parseInt(m[1], 10);
+  const check = new Date(Date.UTC(yearNum, monthNum - 1, dayNum));
+  if (
+    check.getUTCFullYear() !== yearNum ||
+    check.getUTCMonth() + 1 !== monthNum ||
+    check.getUTCDate() !== dayNum
+  ) {
+    return null;
+  }
+  const day = String(dayNum).padStart(2, '0');
   return `${m[3]}-${mon}-${day}`;
 }
 
@@ -457,7 +470,7 @@ async function main() {
       return;
     }
 
-    // Ensure table exists, description defaults to '', and is_archive flag exists
+    // Ensure table exists, description defaults to '', and is_archive + author_id columns exist
     await pool.query(`
       CREATE TABLE IF NOT EXISTS public.transparansi (
         id SERIAL PRIMARY KEY,
@@ -468,6 +481,7 @@ async function main() {
         pdf_url VARCHAR(500) NOT NULL,
         status VARCHAR(20) DEFAULT 'PUBLISHED' CHECK (status IN ('DRAFT', 'PUBLISHED')),
         is_archive BOOLEAN NOT NULL DEFAULT FALSE,
+        author_id INTEGER REFERENCES public.users(id) ON DELETE SET NULL,
         created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP,
         updated_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP
       )
@@ -475,6 +489,9 @@ async function main() {
     await pool.query(`ALTER TABLE public.transparansi ALTER COLUMN description SET DEFAULT ''`);
     await pool.query(
       `ALTER TABLE public.transparansi ADD COLUMN IF NOT EXISTS is_archive BOOLEAN NOT NULL DEFAULT FALSE`
+    );
+    await pool.query(
+      `ALTER TABLE public.transparansi ADD COLUMN IF NOT EXISTS author_id INTEGER REFERENCES public.users(id) ON DELETE SET NULL`
     );
     const markedArchive = await pool.query(
       `UPDATE public.transparansi

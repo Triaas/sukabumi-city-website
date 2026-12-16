@@ -613,6 +613,16 @@ export default function TransparansiClient({
 
             if (openPreview) {
                 const resolvedPdfUrl = result.pdf_url || formData.pdfFile
+                const authorNameParts = currentUserName.trim().split(/\s+/).filter(Boolean)
+                const authorInitials =
+                    authorNameParts.length === 0
+                        ? 'AD'
+                        : authorNameParts.length === 1
+                          ? authorNameParts[0].slice(0, 2).toUpperCase()
+                          : (
+                                authorNameParts[0][0] +
+                                authorNameParts[authorNameParts.length - 1][0]
+                            ).toUpperCase()
                 setPreviewItem({
                     id: result.id ?? Date.now(),
                     no: String(result.id ?? 0).padStart(2, '0'),
@@ -627,10 +637,10 @@ export default function TransparansiClient({
                     created_at: new Date().toISOString(),
                     updated_at: new Date().toISOString(),
                     author: {
-                        name: 'Admin',
-                        role: '',
-                        avatar: 'AD',
-                        avatarUrl: null,
+                        name: currentUserName,
+                        role: currentUserRoleLabel,
+                        avatar: authorInitials,
+                        avatarUrl: currentUserAvatarUrl,
                         avatarBg: 'bg-[#dcfce7] text-[#16a34a]',
                     },
                 })
