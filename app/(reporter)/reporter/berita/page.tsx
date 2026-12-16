@@ -9,7 +9,6 @@ import {
     FileText,
     Clock,
     CheckCircle2,
-    RotateCcw,
 } from 'lucide-react'
 import { requireRole } from '@/lib/auth'
 import { getAdminNewsList, getAvailableCategories } from '@/lib/db'
@@ -203,16 +202,7 @@ export default async function ReporterBeritaPage({
                             {filteredRows.length === 0 ? (
                                 <tr>
                                     <td colSpan={7} className="py-12 text-center text-slate-500">
-                                        <div className="flex flex-col sm:flex-row items-center justify-center gap-2 sm:gap-3">
-                                            <span>Tidak ada berita yang sesuai dengan kriteria pencarian Anda.</span>
-                                            <Link
-                                                href="/reporter/berita"
-                                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300 text-xs font-semibold text-slate-700 transition-colors shadow-2xs cursor-pointer"
-                                            >
-                                                <RotateCcw size={13} className="text-slate-500" aria-hidden="true" />
-                                                <span>Reset Filter</span>
-                                            </Link>
-                                        </div>
+                                        Tidak ada berita yang sesuai dengan kriteria pencarian Anda.
                                     </td>
                                 </tr>
                             ) : (

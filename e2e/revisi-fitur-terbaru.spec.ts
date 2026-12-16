@@ -157,7 +157,7 @@ test.describe('1. Login Rate Limit Countdown', () => {
 
     await page.goto(getRoleLoginPath('SUPER_ADMIN'))
     await expect(
-      page.getByRole('heading', { name: 'Masuk Portal Super Admin' })
+      page.getByRole('heading', { name: 'Masuk Portal', exact: true })
     ).toBeVisible()
 
     const emailInput = page.locator('#login-email')

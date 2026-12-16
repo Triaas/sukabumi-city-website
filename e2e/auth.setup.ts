@@ -15,7 +15,7 @@ setup('authenticate as super admin', async ({ page }) => {
 
   await page.goto(getRoleLoginPath('SUPER_ADMIN'))
   await expect(
-    page.getByRole('heading', { name: 'Masuk Portal Super Admin' })
+    page.getByRole('heading', { name: 'Masuk Portal', exact: true })
   ).toBeVisible()
 
   await page.locator('#login-email').fill('superadmin@sukabumikota.go.id')

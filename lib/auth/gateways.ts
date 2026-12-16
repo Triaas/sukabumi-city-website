@@ -32,6 +32,10 @@ export const ROLE_ORDER: readonly UserRole[] = [
   'REPORTER',
 ];
 
+const NEUTRAL_GATEWAY_HEADING = 'Masuk Portal';
+const NEUTRAL_GATEWAY_DESCRIPTION =
+  'Halaman autentikasi Portal Resmi Pemerintah Kota Sukabumi.';
+
 export const ROLE_GATEWAY_CONFIG: Record<UserRole, RoleGatewayConfig> = {
   SUPER_ADMIN: {
     role: 'SUPER_ADMIN',
@@ -39,9 +43,8 @@ export const ROLE_GATEWAY_CONFIG: Record<UserRole, RoleGatewayConfig> = {
     envVar: 'LOGIN_PATH_SUPER_ADMIN',
     defaultSlug: 'p8k3x9m2',
     label: 'Super Admin',
-    heading: 'Masuk Portal Super Admin',
-    description:
-      'Halaman autentikasi Super Admin Portal Resmi Pemerintah Kota Sukabumi.',
+    heading: NEUTRAL_GATEWAY_HEADING,
+    description: NEUTRAL_GATEWAY_DESCRIPTION,
   },
   ADMIN_BERITA: {
     role: 'ADMIN_BERITA',
@@ -49,9 +52,8 @@ export const ROLE_GATEWAY_CONFIG: Record<UserRole, RoleGatewayConfig> = {
     envVar: 'LOGIN_PATH_ADMIN_BERITA',
     defaultSlug: 'v4n7r2w6',
     label: 'Admin Berita',
-    heading: 'Masuk Portal Admin Berita',
-    description:
-      'Halaman autentikasi Admin Berita Portal Resmi Pemerintah Kota Sukabumi.',
+    heading: NEUTRAL_GATEWAY_HEADING,
+    description: NEUTRAL_GATEWAY_DESCRIPTION,
   },
   ADMIN_PENGUMUMAN: {
     role: 'ADMIN_PENGUMUMAN',
@@ -59,9 +61,8 @@ export const ROLE_GATEWAY_CONFIG: Record<UserRole, RoleGatewayConfig> = {
     envVar: 'LOGIN_PATH_ADMIN_PENGUMUMAN',
     defaultSlug: 'q9m4z7c2',
     label: 'Admin Pengumuman',
-    heading: 'Masuk Portal Admin Pengumuman',
-    description:
-      'Halaman autentikasi Admin Pengumuman Portal Resmi Pemerintah Kota Sukabumi.',
+    heading: NEUTRAL_GATEWAY_HEADING,
+    description: NEUTRAL_GATEWAY_DESCRIPTION,
   },
   REPORTER: {
     role: 'REPORTER',
@@ -69,9 +70,8 @@ export const ROLE_GATEWAY_CONFIG: Record<UserRole, RoleGatewayConfig> = {
     envVar: 'LOGIN_PATH_REPORTER',
     defaultSlug: 't6b2h8y5',
     label: 'Reporter',
-    heading: 'Masuk Portal Reporter',
-    description:
-      'Halaman autentikasi Reporter Portal Resmi Pemerintah Kota Sukabumi.',
+    heading: NEUTRAL_GATEWAY_HEADING,
+    description: NEUTRAL_GATEWAY_DESCRIPTION,
   },
 };
 

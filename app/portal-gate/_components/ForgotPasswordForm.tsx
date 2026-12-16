@@ -208,7 +208,7 @@ export default function ForgotPasswordForm({
         </button>
 
         <p className="pt-1 text-center text-xs text-[#566276] leading-relaxed">
-          Tidak bisa mengakses email akun? Hubungi Super Admin untuk bantuan
+          Tidak bisa mengakses email akun? Hubungi Administrator untuk bantuan
           reset manual.
         </p>
       </form>

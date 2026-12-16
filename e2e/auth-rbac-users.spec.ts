@@ -190,7 +190,7 @@ test.describe('Autentikasi, RBAC, Wajib Ganti Sandi, dan Manajemen User', () => 
     const adminBeritaLoginPath = getRoleLoginPath('ADMIN_BERITA')
     await page.goto(adminBeritaLoginPath)
     await expect(
-      page.getByRole('heading', { name: 'Masuk Portal Admin Berita' })
+      page.getByRole('heading', { name: 'Masuk Portal', exact: true })
     ).toBeVisible()
     await page.locator('#login-email').fill('adminberita@sukabumikota.go.id')
     await page.locator('#login-password').fill('BeritaSukabumi123!')
@@ -222,7 +222,7 @@ test.describe('Autentikasi, RBAC, Wajib Ganti Sandi, dan Manajemen User', () => 
     const adminPengumumanLoginPath = getRoleLoginPath('ADMIN_PENGUMUMAN')
     await page.goto(adminPengumumanLoginPath)
     await expect(
-      page.getByRole('heading', { name: 'Masuk Portal Admin Pengumuman' })
+      page.getByRole('heading', { name: 'Masuk Portal', exact: true })
     ).toBeVisible()
     await page
       .locator('#login-email')
@@ -280,7 +280,7 @@ test.describe('Autentikasi, RBAC, Wajib Ganti Sandi, dan Manajemen User', () => 
     const reporterLoginPath = getRoleLoginPath('REPORTER')
     await page.goto(reporterLoginPath)
     await expect(
-      page.getByRole('heading', { name: 'Masuk Portal Reporter' })
+      page.getByRole('heading', { name: 'Masuk Portal', exact: true })
     ).toBeVisible()
     await page.locator('#login-email').fill('reporter@sukabumikota.go.id')
     await page.locator('#login-password').fill('ReporterSukabumi123!')

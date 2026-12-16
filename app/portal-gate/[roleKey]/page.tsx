@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
-import Link from 'next/link';
 import { notFound, redirect } from 'next/navigation';
 import {
   GATEWAY_ROLE_HEADER,
@@ -105,9 +104,9 @@ export default async function RoleLoginPage({
   const isDevelopment = process.env.NODE_ENV === 'development';
 
   return (
-    <div className="min-h-dvh w-full bg-[#f4f7f6] flex flex-col justify-between px-4 py-8 sm:px-6 sm:py-12">
-      <main className="w-full max-w-[440px] mx-auto my-auto">
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+    <div className="min-h-dvh w-full bg-[#f4f7f6] flex flex-col justify-between">
+      <main className="flex-1 w-full flex flex-col items-center justify-center px-4 py-8 sm:px-6 sm:py-12">
+        <div className="w-full max-w-[440px] bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
           <div className="h-1.5 w-full bg-[#159447]" aria-hidden="true" />
 
           <div className="p-6 sm:p-8">
@@ -139,19 +138,12 @@ export default async function RoleLoginPage({
             />
           </div>
         </div>
-
-        <div className="mt-4 flex justify-center">
-          <Link
-            href="/"
-            className="inline-flex items-center justify-center min-h-[44px] px-4 rounded-xl text-xs sm:text-sm font-semibold text-[#566276] hover:text-[#172135] hover:bg-slate-200/60 active:bg-slate-200 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] focus-visible:ring-offset-2 motion-reduce:transition-none"
-          >
-            Kembali ke Beranda Publik
-          </Link>
-        </div>
       </main>
 
-      <footer className="mt-8 text-center text-xs text-[#566276]">
-        Diskominfo Kota Sukabumi
+      <footer className="w-full border-t border-slate-200/80 px-5 py-5 text-center">
+        <p className="text-xs text-[#566276]">
+          Dinas Komunikasi dan Informatika Kota Sukabumi
+        </p>
       </footer>
     </div>
   );

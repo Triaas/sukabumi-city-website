@@ -85,6 +85,9 @@ export default function CategoryManagementTable({
     | 'DELETE_AND_DRAFT'
     | null
   >(null);
+  const [inspectMobileTab, setInspectMobileTab] = useState<'actions' | 'news'>(
+    'actions'
+  );
   const selectAllCheckboxRef = useRef<HTMLInputElement | null>(null);
 
   const closeInspectModal = () => {
@@ -96,6 +99,7 @@ export default function CategoryManagementTable({
     setIsConfirmingDraftDelete(false);
     setIsConfirmingSelectedDelete(false);
     setPendingInspectAction(null);
+    setInspectMobileTab('actions');
   };
 
   useEffect(() => {
@@ -264,6 +268,7 @@ export default function CategoryManagementTable({
     setIsConfirmingDraftDelete(false);
     setIsConfirmingSelectedDelete(false);
     setPendingInspectAction(null);
+    setInspectMobileTab('actions');
     setLinkedNews([]);
     setInspectTarget(category);
     setIsLoadingLinkedNews(true);
@@ -1018,14 +1023,14 @@ export default function CategoryManagementTable({
             role="dialog"
             aria-modal="true"
             aria-labelledby="inspect-category-modal-title"
-            className="bg-white rounded-2xl shadow-2xl max-w-xl w-full p-4 sm:p-6 max-h-[90dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150"
+            className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-4 sm:p-5 max-h-[92dvh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-150"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header */}
-            <div className="flex items-start justify-between gap-3 mb-4 shrink-0">
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-slate-100 shrink-0">
               <div className="flex items-center gap-3 min-w-0">
-                <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
-                  <Lock size={18} aria-hidden="true" />
+                <div className="w-9 h-9 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
+                  <Lock size={17} aria-hidden="true" />
                 </div>
                 <div className="min-w-0">
                   <h2
@@ -1034,8 +1039,8 @@ export default function CategoryManagementTable({
                   >
                     Kategori &ldquo;{inspectTarget.name}&rdquo; Masih Digunakan
                   </h2>
-                  <p className="text-xs text-slate-600 mt-0.5 leading-relaxed">
-                    Terikat pada {inspectTarget.raw_total_count} berita. Pindahkan berita ke kategori lain, atau hapus kategori dan jadikan berita terkait sebagai Draf.
+                  <p className="text-xs text-slate-600 mt-0.5 leading-snug">
+                    Terikat pada {inspectTarget.raw_total_count} berita. Pindahkan ke kategori lain atau hapus dan jadikan draf.
                   </p>
                 </div>
               </div>
@@ -1044,21 +1049,84 @@ export default function CategoryManagementTable({
                 disabled={isPending}
                 onClick={closeInspectModal}
                 aria-label="Tutup dialog"
-                className="text-slate-500 hover:text-slate-700 hover:bg-slate-100 p-2 rounded-lg cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447]"
+                className="w-11 h-11 -mr-1.5 -mt-1.5 flex items-center justify-center text-slate-600 hover:text-[#172135] hover:bg-slate-100 rounded-xl cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447]"
               >
-                <X size={16} aria-hidden="true" />
+                <X size={18} aria-hidden="true" />
               </button>
             </div>
 
-            <div className="flex-1 min-h-0 overflow-y-auto space-y-4 pr-0.5">
-            {/* Bagian 1: Daftar Berita Terkait */}
-            <div className="border border-slate-200/80 rounded-xl overflow-hidden flex flex-col">
-              <div className="bg-[#f8fafc] px-3.5 sm:px-4 py-2.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+            {/* Tab Mobile & Tablet (< lg) agar opsi hapus kategori langsung terlihat tanpa scroll */}
+            <div
+              role="tablist"
+              aria-label="Tampilan dialog kategori"
+              className="lg:hidden shrink-0 mt-3 bg-slate-100 p-1 rounded-xl grid grid-cols-2 gap-1"
+            >
+              <button
+                type="button"
+                role="tab"
+                id="inspect-tab-actions"
+                aria-selected={inspectMobileTab === 'actions'}
+                aria-controls="inspect-panel-actions"
+                onClick={() => setInspectMobileTab('actions')}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowRight') {
+                    setInspectMobileTab('news');
+                  }
+                }}
+                className={`min-h-[44px] px-3 rounded-lg text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] ${
+                  inspectMobileTab === 'actions'
+                    ? 'bg-white text-[#172135] font-bold shadow-xs border border-slate-200/80'
+                    : 'text-slate-600 hover:text-[#172135] font-semibold'
+                }`}
+              >
+                <span>Opsi Hapus &amp; Pindah</span>
+                {hasSelectedNews && (
+                  <span className="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-[#159447] text-white text-[10px] font-bold">
+                    {selectedNewsIds.length}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="inspect-tab-news"
+                aria-selected={inspectMobileTab === 'news'}
+                aria-controls="inspect-panel-news"
+                onClick={() => setInspectMobileTab('news')}
+                onKeyDown={(e) => {
+                  if (e.key === 'ArrowLeft') {
+                    setInspectMobileTab('actions');
+                  }
+                }}
+                className={`min-h-[44px] px-3 rounded-lg text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] ${
+                  inspectMobileTab === 'news'
+                    ? 'bg-white text-[#172135] font-bold shadow-xs border border-slate-200/80'
+                    : 'text-slate-600 hover:text-[#172135] font-semibold'
+                }`}
+              >
+                <span>Daftar Berita</span>
+                {!isLoadingLinkedNews && (
+                  <span className="text-[11px] font-semibold text-slate-600">
+                    ({linkedNews.length})
+                  </span>
+                )}
+              </button>
+            </div>
+
+            <div className="flex-1 min-h-0 flex flex-col lg:grid lg:grid-cols-[1.1fr_1fr] lg:gap-4 pt-3 lg:pt-4 overflow-hidden">
+            {/* Bagian 1 (Kolom Kiri Desktop): Daftar Berita Terkait */}
+            <div
+              id="inspect-panel-news"
+              className={`${
+                inspectMobileTab === 'news' ? 'flex' : 'hidden'
+              } lg:flex flex-col flex-1 min-h-0 border border-slate-200/80 rounded-xl overflow-hidden bg-white`}
+            >
+              <div className="bg-[#f8fafc] px-3.5 sm:px-4 py-2.5 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2 shrink-0">
                 <span className="text-xs font-bold text-[#172135] flex items-center gap-1.5">
-                  <FileText size={13} className="text-slate-500" aria-hidden="true" />
+                  <FileText size={13} className="text-slate-600" aria-hidden="true" />
                   <span>Daftar Berita Terkait</span>
                   {!isLoadingLinkedNews && (
-                    <span className="text-[11px] font-semibold text-slate-500">
+                    <span className="text-[11px] font-semibold text-slate-600">
                       ({trimmedLinkedSearch
                         ? `${filteredLinkedNews.length} dari ${linkedNews.length}`
                         : linkedNews.length})
@@ -1078,12 +1146,12 @@ export default function CategoryManagementTable({
 
               {/* Search Bar & Toolbar Pilih Semua */}
               {!isLoadingLinkedNews && linkedNews.length > 0 && (
-                <div className="bg-white px-3.5 sm:px-4 py-2.5 border-b border-slate-200/80 space-y-2">
+                <div className="bg-white px-3.5 sm:px-4 py-2.5 border-b border-slate-200/80 space-y-2 shrink-0">
                   <div className="relative">
                     <Search
                       size={14}
                       aria-hidden="true"
-                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none"
                     />
                     <input
                       type="text"
@@ -1092,14 +1160,14 @@ export default function CategoryManagementTable({
                       placeholder="Cari judul berita..."
                       aria-label="Cari judul berita terkait"
                       disabled={isPending}
-                      className="w-full bg-[#f8fafc] border border-slate-200 rounded-lg pl-8.5 pr-8 py-2 text-xs text-[#172135] placeholder:text-slate-400 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#159447]/20 focus:border-[#159447] transition-all disabled:opacity-50"
+                      className="w-full bg-[#f8fafc] border border-slate-200 rounded-lg pl-8.5 pr-9 py-2 text-xs text-[#172135] placeholder:text-slate-500 focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#159447]/20 focus:border-[#159447] transition-all disabled:opacity-50"
                     />
                     {linkedNewsSearch && (
                       <button
                         type="button"
                         onClick={() => setLinkedNewsSearch('')}
                         aria-label="Bersihkan pencarian judul berita"
-                        className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447]"
+                        className="absolute right-1.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-600 hover:text-[#172135] rounded cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447]"
                       >
                         <X size={13} aria-hidden="true" />
                       </button>
@@ -1142,9 +1210,9 @@ export default function CategoryManagementTable({
                 </div>
               )}
 
-              <div className="max-h-56 overflow-y-auto divide-y divide-slate-100">
+              <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-slate-100">
                 {isLoadingLinkedNews ? (
-                  <div className="py-8 flex items-center justify-center gap-2 text-xs text-slate-500">
+                  <div className="py-10 flex items-center justify-center gap-2 text-xs text-slate-600">
                     <Loader2 size={15} className="animate-spin" aria-hidden="true" />
                     <span>Memuat daftar berita...</span>
                   </div>
@@ -1168,7 +1236,7 @@ export default function CategoryManagementTable({
                         }
                       : {
                           label: 'Draf',
-                          cls: 'bg-amber-50 text-amber-700 border-amber-200',
+                          cls: 'bg-amber-50 text-amber-800 border-amber-200',
                         };
 
                     return (
@@ -1199,11 +1267,11 @@ export default function CategoryManagementTable({
                               >
                                 {statusBadge.label}
                               </span>
-                              <span className="text-[11px] text-slate-500">
+                              <span className="text-[11px] text-slate-600">
                                 oleh {item.author_name}
                               </span>
                               {item.other_categories.length > 0 && (
-                                <span className="text-[11px] text-slate-500 truncate">
+                                <span className="text-[11px] text-slate-600 truncate">
                                   • Juga di: {item.other_categories.join(', ')}
                                 </span>
                               )}
@@ -1214,7 +1282,7 @@ export default function CategoryManagementTable({
                         {!item.is_reporter_private_draft && item.uuid && (
                           <Link
                             href={`/admin/berita/tambah?ref=${item.uuid}`}
-                            className="shrink-0 inline-flex items-center gap-1 px-2.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447]"
+                            className="shrink-0 inline-flex items-center justify-center gap-1 min-h-[36px] px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-[11px] font-semibold text-slate-700 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447]"
                           >
                             <Pencil size={11} aria-hidden="true" />
                             <span>Edit</span>
@@ -1224,61 +1292,92 @@ export default function CategoryManagementTable({
                     );
                   })
                 ) : trimmedLinkedSearch ? (
-                  <div className="py-7 px-4 text-center space-y-2">
+                  <div className="py-8 px-4 text-center space-y-2">
                     <p className="text-xs font-medium text-slate-600">
                       Tidak ada berita dengan judul &ldquo;{linkedNewsSearch.trim()}&rdquo;.
                     </p>
                     <button
                       type="button"
                       onClick={() => setLinkedNewsSearch('')}
-                      className="text-xs font-semibold text-[#159447] hover:text-[#12803d] underline cursor-pointer py-1 px-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447]"
+                      className="text-xs font-semibold text-[#159447] hover:text-[#12803d] underline cursor-pointer py-1.5 px-2 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447]"
                     >
                       Bersihkan pencarian
                     </button>
                   </div>
                 ) : (
-                  <div className="py-6 text-center text-xs text-slate-500">
+                  <div className="py-8 text-center text-xs text-slate-600">
                     Tidak ada berita yang terikat pada kategori ini.
                   </div>
                 )}
               </div>
+
+              {hasSelectedNews && (
+                <div className="lg:hidden shrink-0 border-t border-[#bbf7d0] bg-[#f0fdf4] px-3.5 py-2 flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-[#12803d]">
+                    {selectedNewsIds.length} berita dipilih
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setInspectMobileTab('actions')}
+                    className="min-h-[44px] px-3.5 rounded-lg bg-[#159447] hover:bg-[#12803d] text-white text-xs font-bold transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] focus-visible:ring-offset-1"
+                  >
+                    Atur Pemindahan
+                  </button>
+                </div>
+              )}
             </div>
 
-            {/* Bagian 2: Aksi Pemindahan / Hapus Kategori & Auto-Draf */}
+            {/* Bagian 2 (Kolom Kanan Desktop): Aksi Pemindahan / Hapus Kategori & Auto-Draf */}
+            <div
+              id="inspect-panel-actions"
+              className={`${
+                inspectMobileTab === 'actions' ? 'flex' : 'hidden'
+              } lg:flex flex-col flex-1 min-h-0 overflow-y-auto space-y-2.5 pr-0.5`}
+            >
             {hasSelectedNews ? (
-              <div className="bg-[#f8fafc] border border-slate-200/80 rounded-xl p-3.5 sm:p-4 space-y-3">
-                <div className="flex items-start gap-2.5">
-                  <ArrowRightLeft
-                    size={16}
-                    className="text-[#159447] shrink-0 mt-0.5"
-                    aria-hidden="true"
-                  />
-                  <div>
-                    <h3 className="text-xs font-bold text-[#172135]">
-                      Pindahkan {selectedNewsIds.length} Berita Terpilih
-                    </h3>
-                    <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                      {allLinkedSelected ? (
-                        <>
-                          Seluruh berita ({selectedNewsIds.length} berita) akan dipindahkan ke kategori tujuan. Pilih{' '}
-                          <strong>Pindahkan &amp; Hapus Kategori</strong> untuk sekaligus menghapus kategori{' '}
-                          <strong>{inspectTarget.name}</strong>.
-                        </>
-                      ) : (
-                        <>
-                          <strong>{selectedNewsIds.length} berita</strong> terpilih akan dipindahkan ke kategori tujuan. Jika memilih{' '}
-                          <strong>Pindahkan &amp; Hapus Kategori</strong>, sisa{' '}
-                          <strong>{unselectedCount} berita</strong> yang tidak dicentang akan otomatis menjadi Draf (kecuali masih memiliki kategori lain).
-                        </>
-                      )}
-                    </p>
+              <div className="bg-[#f8fafc] border border-slate-200/80 rounded-xl p-3 sm:p-3.5 space-y-2.5">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <ArrowRightLeft
+                      size={15}
+                      className="text-[#159447] shrink-0 mt-0.5"
+                      aria-hidden="true"
+                    />
+                    <div className="min-w-0">
+                      <h3 className="text-xs font-bold text-[#172135]">
+                        Pindahkan {selectedNewsIds.length} Berita Terpilih
+                      </h3>
+                      <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                        {allLinkedSelected ? (
+                          <>
+                            Seluruh berita ({selectedNewsIds.length}) akan dipindahkan. Pilih{' '}
+                            <strong>Pindahkan &amp; Hapus Kategori</strong> untuk sekaligus menghapus{' '}
+                            <strong>{inspectTarget.name}</strong>.
+                          </>
+                        ) : (
+                          <>
+                            <strong>{selectedNewsIds.length} berita</strong> dipindahkan ke tujuan. Jika memilih{' '}
+                            <strong>Pindahkan &amp; Hapus Kategori</strong>, sisa{' '}
+                            <strong>{unselectedCount} berita</strong> tanpa kategori lain otomatis menjadi Draf.
+                          </>
+                        )}
+                      </p>
+                    </div>
                   </div>
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={clearSelectedNews}
+                    className="shrink-0 text-[11px] font-semibold text-slate-600 hover:text-[#172135] underline cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed py-1 px-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447]"
+                  >
+                    Batal pilih
+                  </button>
                 </div>
 
                 <div>
                   <label
                     htmlFor="target-category-select"
-                    className="block text-[11px] font-bold text-[#172135] mb-1.5"
+                    className="block text-[11px] font-bold text-[#172135] mb-1"
                   >
                     Pindahkan {selectedNewsIds.length} berita terpilih ke kategori:
                   </label>
@@ -1291,7 +1390,7 @@ export default function CategoryManagementTable({
                       setIsConfirmingSelectedDelete(false);
                     }}
                     disabled={isPending}
-                    className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-medium text-[#172135] cursor-pointer disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[#159447]/20 focus:border-[#159447]"
+                    className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-[#172135] cursor-pointer disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[#159447]/20 focus:border-[#159447]"
                   >
                     <option value="">-- Pilih kategori tujuan --</option>
                     {initialCategories
@@ -1305,7 +1404,7 @@ export default function CategoryManagementTable({
                 </div>
 
                 {targetCategoryId && (
-                  <div className="px-3 py-2 rounded-lg border bg-[#f0fdf4] border-[#bbf7d0] text-[#12803d] text-[11px] font-medium leading-relaxed">
+                  <div className="px-2.5 py-1.5 rounded-lg border bg-[#f0fdf4] border-[#bbf7d0] text-[#12803d] text-[11px] font-medium leading-snug">
                     {allLinkedSelected ? (
                       <>
                         Seluruh {selectedNewsIds.length} berita akan dipindahkan ke{' '}
@@ -1334,7 +1433,7 @@ export default function CategoryManagementTable({
 
                 {reassignError && (
                   <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
-                    <AlertCircle size={14} className="shrink-0 text-red-500" aria-hidden="true" />
+                    <AlertCircle size={14} className="shrink-0 text-red-600" aria-hidden="true" />
                     <span>{reassignError}</span>
                   </div>
                 )}
@@ -1351,7 +1450,7 @@ export default function CategoryManagementTable({
                         <p className="font-bold">
                           Konfirmasi pindahkan &amp; hapus kategori &ldquo;{inspectTarget.name}&rdquo;?
                         </p>
-                        <p className="text-[11px] text-red-700 leading-relaxed">
+                        <p className="text-[11px] text-red-700 leading-snug">
                           {selectedNewsIds.length} berita terpilih akan dipindahkan ke{' '}
                           <strong>
                             {initialCategories.find(
@@ -1375,7 +1474,7 @@ export default function CategoryManagementTable({
                         type="button"
                         disabled={isPending}
                         onClick={() => setIsConfirmingSelectedDelete(false)}
-                        className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                        className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
                       >
                         Kembali
                       </button>
@@ -1383,7 +1482,7 @@ export default function CategoryManagementTable({
                         type="button"
                         disabled={isPending}
                         onClick={handleReassignSelectedAndDelete}
-                        className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-1"
+                        className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-1"
                       >
                         {pendingInspectAction === 'MOVE_SELECTED_AND_DELETE' ? (
                           <>
@@ -1400,20 +1499,12 @@ export default function CategoryManagementTable({
                     </div>
                   </div>
                 ) : (
-                  <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:items-center sm:justify-end gap-2 pt-1">
-                    <button
-                      type="button"
-                      disabled={isPending}
-                      onClick={closeInspectModal}
-                      className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447]"
-                    >
-                      Batal
-                    </button>
+                  <div className="flex flex-col gap-2 pt-0.5">
                     <button
                       type="button"
                       disabled={isPending || !targetCategoryId}
                       onClick={handleReassignSelectedNews}
-                      className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-[#159447] bg-white hover:bg-[#f0fdf4] text-[#159447] text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] focus-visible:ring-offset-1"
+                      className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-[#159447] bg-white hover:bg-[#f0fdf4] text-[#159447] text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] focus-visible:ring-offset-1"
                     >
                       {pendingInspectAction === 'MOVE_SELECTED' ? (
                         <>
@@ -1438,7 +1529,7 @@ export default function CategoryManagementTable({
                           setIsConfirmingSelectedDelete(true);
                         }
                       }}
-                      className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-1"
+                      className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-1"
                     >
                       {pendingInspectAction === 'MOVE_SELECTED_AND_DELETE' ? (
                         <>
@@ -1456,12 +1547,12 @@ export default function CategoryManagementTable({
                 )}
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {/* Opsi 1: Pindahkan Semua Berita & Hapus Kategori */}
-                <div className="bg-[#f8fafc] border border-slate-200/80 rounded-xl p-3.5 sm:p-4 space-y-3">
-                  <div className="flex items-start gap-2.5">
+                <div className="bg-[#f8fafc] border border-slate-200/80 rounded-xl p-3 sm:p-3.5 space-y-2.5">
+                  <div className="flex items-start gap-2">
                     <ArrowRightLeft
-                      size={16}
+                      size={15}
                       className="text-[#159447] shrink-0 mt-0.5"
                       aria-hidden="true"
                     />
@@ -1469,8 +1560,8 @@ export default function CategoryManagementTable({
                       <h3 className="text-xs font-bold text-[#172135]">
                         Pindahkan Semua Berita &amp; Hapus Kategori
                       </h3>
-                      <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                        Pilih kategori pengganti di bawah ini. Seluruh berita (termasuk draf pribadi reporter) akan dipindahkan tanpa mengubah status tayangnya, lalu kategori{' '}
+                      <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                        Semua berita (termasuk draf reporter) dipindahkan tanpa mengubah status tayangnya, lalu{' '}
                         <strong>{inspectTarget.name}</strong> langsung dihapus.
                       </p>
                     </div>
@@ -1479,7 +1570,7 @@ export default function CategoryManagementTable({
                   <div>
                     <label
                       htmlFor="target-category-select"
-                      className="block text-[11px] font-bold text-[#172135] mb-1.5"
+                      className="block text-[11px] font-bold text-[#172135] mb-1"
                     >
                       Pindahkan semua berita ke kategori:
                     </label>
@@ -1492,7 +1583,7 @@ export default function CategoryManagementTable({
                         setIsConfirmingDraftDelete(false);
                       }}
                       disabled={isPending}
-                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2.5 text-xs font-medium text-[#172135] cursor-pointer disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[#159447]/20 focus:border-[#159447]"
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-medium text-[#172135] cursor-pointer disabled:cursor-not-allowed focus:outline-none focus:ring-2 focus:ring-[#159447]/20 focus:border-[#159447]"
                     >
                       <option value="">-- Pilih kategori tujuan --</option>
                       {initialCategories
@@ -1506,45 +1597,42 @@ export default function CategoryManagementTable({
                   </div>
 
                   {targetCategoryId && (
-                    <div className="px-3 py-2 rounded-lg border bg-[#f0fdf4] border-[#bbf7d0] text-[#12803d] text-[11px] font-medium">
-                      {inspectTarget.raw_total_count} berita akan dipindahkan ke{' '}
+                    <div className="px-2.5 py-1.5 rounded-lg border bg-[#f0fdf4] border-[#bbf7d0] text-[#12803d] text-[11px] font-medium leading-snug">
+                      {inspectTarget.raw_total_count} berita dipindahkan ke{' '}
                       <strong>
                         {initialCategories.find(
                           (c) => String(c.id) === targetCategoryId
                         )?.name ?? 'kategori tujuan'}
                       </strong>
-                      , lalu kategori <strong>{inspectTarget.name}</strong> akan dihapus permanen.
+                      , lalu <strong>{inspectTarget.name}</strong> dihapus permanen.
                     </div>
                   )}
 
-                  <div className="flex justify-end">
-                    <button
-                      type="button"
-                      disabled={isPending || !targetCategoryId}
-                      onClick={handleReassignAndDelete}
-                      className="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-[#159447] hover:bg-[#12803d] text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] focus-visible:ring-offset-1"
-                      style={{ backgroundColor: '#159447' }}
-                    >
-                      {pendingInspectAction === 'REASSIGN_DELETE' ? (
-                        <>
-                          <Loader2 size={14} className="animate-spin" aria-hidden="true" />
-                          <span>Memindahkan &amp; Menghapus...</span>
-                        </>
-                      ) : (
-                        <>
-                          <ArrowRightLeft size={14} aria-hidden="true" />
-                          <span>Pindahkan Semua Berita &amp; Hapus Kategori</span>
-                        </>
-                      )}
-                    </button>
-                  </div>
+                  <button
+                    type="button"
+                    disabled={isPending || !targetCategoryId}
+                    onClick={handleReassignAndDelete}
+                    className="w-full min-h-[44px] px-4 py-2 rounded-xl bg-[#159447] hover:bg-[#12803d] text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447] focus-visible:ring-offset-1"
+                  >
+                    {pendingInspectAction === 'REASSIGN_DELETE' ? (
+                      <>
+                        <Loader2 size={14} className="animate-spin" aria-hidden="true" />
+                        <span>Memindahkan &amp; Menghapus...</span>
+                      </>
+                    ) : (
+                      <>
+                        <ArrowRightLeft size={14} aria-hidden="true" />
+                        <span>Pindahkan Semua Berita &amp; Hapus Kategori</span>
+                      </>
+                    )}
+                  </button>
                 </div>
 
                 {/* Opsi 2: Hapus Kategori & Jadikan Berita Draf */}
-                <div className="bg-red-50/40 border border-red-200/80 rounded-xl p-3.5 sm:p-4 space-y-3">
-                  <div className="flex items-start gap-2.5">
+                <div className="bg-red-50/40 border border-red-200/80 rounded-xl p-3 sm:p-3.5 space-y-2.5">
+                  <div className="flex items-start gap-2">
                     <Trash2
-                      size={16}
+                      size={15}
                       className="text-red-600 shrink-0 mt-0.5"
                       aria-hidden="true"
                     />
@@ -1552,27 +1640,25 @@ export default function CategoryManagementTable({
                       <h3 className="text-xs font-bold text-[#172135]">
                         Hapus Kategori &amp; Jadikan Draf
                       </h3>
-                      <p className="text-[11px] text-slate-600 mt-0.5 leading-relaxed">
-                        Berita yang hanya memiliki kategori ini akan otomatis berubah menjadi Draf. Berita dengan kategori lain tetap tayang.
+                      <p className="text-[11px] text-slate-600 mt-0.5 leading-snug">
+                        Berita yang hanya memiliki kategori ini otomatis berubah menjadi Draf. Berita dengan kategori lain tetap tayang.
                       </p>
                     </div>
                   </div>
 
                   {!isConfirmingDraftDelete ? (
-                    <div className="flex justify-end">
-                      <button
-                        type="button"
-                        disabled={isPending || isLoadingLinkedNews}
-                        onClick={() => {
-                          setReassignError(null);
-                          setIsConfirmingDraftDelete(true);
-                        }}
-                        className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-red-300 bg-white hover:bg-red-50 text-red-700 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-1"
-                      >
-                        <Trash2 size={14} aria-hidden="true" />
-                        <span>Hapus Kategori &amp; Jadikan Draf</span>
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      disabled={isPending || isLoadingLinkedNews}
+                      onClick={() => {
+                        setReassignError(null);
+                        setIsConfirmingDraftDelete(true);
+                      }}
+                      className="w-full min-h-[44px] px-4 py-2 rounded-xl border border-red-300 bg-white hover:bg-red-50 text-red-700 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-1"
+                    >
+                      <Trash2 size={14} aria-hidden="true" />
+                      <span>Hapus Kategori &amp; Jadikan Draf</span>
+                    </button>
                   ) : (
                     <div className="bg-white border border-red-200 rounded-xl p-3 space-y-2.5">
                       <div className="flex items-start gap-2 text-xs text-red-800">
@@ -1585,7 +1671,7 @@ export default function CategoryManagementTable({
                           <p className="font-bold">
                             Konfirmasi hapus kategori &ldquo;{inspectTarget.name}&rdquo;?
                           </p>
-                          <p className="text-[11px] text-red-700 leading-relaxed">
+                          <p className="text-[11px] text-red-700 leading-snug">
                             {willBeDraftedCount > 0 && willStayPublishedCount > 0
                               ? `${willBeDraftedCount} berita tanpa kategori lain akan diubah menjadi Draf dan ${willStayPublishedCount} berita dengan kategori lain tetap tayang.`
                               : willBeDraftedCount > 0
@@ -1601,7 +1687,7 @@ export default function CategoryManagementTable({
                           type="button"
                           disabled={isPending}
                           onClick={() => setIsConfirmingDraftDelete(false)}
-                          className="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
+                          className="min-h-[44px] sm:min-h-[38px] px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
                         >
                           Kembali
                         </button>
@@ -1609,7 +1695,7 @@ export default function CategoryManagementTable({
                           type="button"
                           disabled={isPending}
                           onClick={handleDeleteAndDraftNews}
-                          className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-1"
+                          className="min-h-[44px] sm:min-h-[38px] px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-1"
                         >
                           {pendingInspectAction === 'DELETE_AND_DRAFT' ? (
                             <>
@@ -1630,26 +1716,14 @@ export default function CategoryManagementTable({
 
                 {reassignError && (
                   <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs font-medium">
-                    <AlertCircle size={14} className="shrink-0 text-red-500" aria-hidden="true" />
+                    <AlertCircle size={14} className="shrink-0 text-red-600" aria-hidden="true" />
                     <span>{reassignError}</span>
                   </div>
                 )}
               </div>
             )}
             </div>
-
-            {!hasSelectedNews && (
-              <div className="pt-3 mt-3 border-t border-slate-100 flex items-center justify-end shrink-0">
-                <button
-                  type="button"
-                  disabled={isPending}
-                  onClick={closeInspectModal}
-                  className="w-full sm:w-auto px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#159447]"
-                >
-                  Batal
-                </button>
-              </div>
-            )}
+            </div>
           </div>
         </div>
       )}

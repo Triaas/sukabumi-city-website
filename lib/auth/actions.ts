@@ -805,7 +805,7 @@ export async function requestPasswordResetAction(
       return {
         success: false,
         error:
-          'Layanan pengiriman email sedang mengalami gangguan. Silakan coba kembali beberapa saat lagi atau hubungi Super Admin.',
+          'Layanan pengiriman email sedang mengalami gangguan. Silakan coba kembali beberapa saat lagi atau hubungi Administrator.',
       };
     }
 

@@ -244,7 +244,7 @@ export default function LoginForm({
         </button>
 
         <p className="pt-1 text-center text-xs text-[#566276] leading-relaxed">
-          Tidak menerima email reset? Hubungi Super Admin untuk bantuan akun.
+          Tidak menerima email reset? Hubungi Administrator untuk bantuan akun.
         </p>
       </form>
 
