@@ -3,8 +3,9 @@
 import { useState, useRef, useEffect } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { ArrowLeft, Image as ImageIcon, ChevronDown, ChevronLeft, ChevronRight, Search, X } from 'lucide-react'
+import { ArrowLeft, Image as ImageIcon, ChevronDown, Search, X } from 'lucide-react'
 import { OFFICIAL_CATEGORIES } from '@/lib/constants/categories'
+import Pagination from '@/components/Pagination'
 
 interface BeritaClientProps {
   initialNews: any[]
@@ -95,21 +96,8 @@ export default function BeritaClient({
   const totalPages = Math.ceil(filteredNews.length / itemsPerPage)
   const currentNews = filteredNews.slice((currentPage - 1) * itemsPerPage, currentPage * itemsPerPage)
 
-  const getPageNumbers = (): (number | '...')[] => {
-    if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1)
-    const pages: (number | '...')[] = []
-    const left = Math.max(2, currentPage - 1)
-    const right = Math.min(totalPages - 1, currentPage + 1)
-    pages.push(1)
-    if (left > 2) pages.push('...')
-    for (let i = left; i <= right; i++) pages.push(i)
-    if (right < totalPages - 1) pages.push('...')
-    pages.push(totalPages)
-    return pages
-  }
-
   return (
-    <main className="min-h-screen bg-slate-50">
+    <main className="min-h-screen bg-white">
       <section className="relative text-white pt-36 pb-20 md:pt-44 md:pb-28 bg-cover bg-center bg-no-repeat" style={{ backgroundImage: `url('/images/news.webp')` }}>
         <div className="absolute inset-0 z-0 bg-slate-900/65" />
         <div className="container mx-auto px-4 md:px-8 lg:px-12 max-w-[1400px] relative z-10">
@@ -122,8 +110,8 @@ export default function BeritaClient({
         </div>
       </section>
 
-      <div className="py-12 px-4 md:px-8 lg:px-12">
-        <div className="mx-auto max-w-[1400px]">
+      <div className="bg-white bg-rereng-kujang py-12 px-4 md:px-8 lg:px-12">
+        <div className="relative z-10 mx-auto max-w-[1400px]">
           {/* Search Bar & Dropdown Filter */}
           <div ref={contentRef} className="mb-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
             {/* Search Bar */}
@@ -171,45 +159,47 @@ export default function BeritaClient({
           </div>
 
           {/* Grid Berita */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 min-h-[400px] content-start">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6 min-h-[400px] content-start">
             {currentNews.length > 0 ? (
               currentNews.map((item, index) => (
                 /* Outer Transparent Wrapper (Double-Bezel) */
                 <Link
                   href={`/berita/${item.slug}`}
-                  key={index}
+                  key={item.slug || index}
                   data-tts={
                     item.date
                       ? `${item.title} || Berita ini dirilis pada tanggal ${item.date}`
                       : item.title
                   }
-                  className="group p-1.5 rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col"
+                  className="group p-1 sm:p-1.5 rounded-2xl sm:rounded-[22px] bg-slate-200/25 border border-slate-300/75 transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col"
                 >
                   {/* Inner Main Card */}
-                  <div className="flex flex-col flex-1 rounded-2xl bg-white border border-slate-200/90 overflow-hidden shadow-sm transition-all duration-300 group-hover:border-[#159447]/40">
-                    <div className="h-36 bg-slate-100 flex items-center justify-center overflow-hidden">
+                  <div className="flex flex-row sm:flex-col flex-1 rounded-xl sm:rounded-2xl bg-white border border-slate-200/90 overflow-hidden shadow-sm transition-all duration-300 group-hover:border-[#159447]/40">
+                    <div className="w-24 h-24 sm:w-full sm:h-36 shrink-0 bg-slate-100 flex items-center justify-center overflow-hidden">
                       {item.image ? (
-                        <img 
-                          src={item.image} 
-                          alt={item.title} 
-                          className="w-full h-full object-cover object-[center_15%] group-hover:scale-105 transition-transform duration-300"
+                        <img
+                          src={item.image}
+                          alt={item.title}
+                          className="w-full h-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
                           onError={(e) => {
                             e.currentTarget.src = '/images/news.webp';
                             e.currentTarget.onerror = null; // Mencegah infinite loop jika fallback juga gagal
                           }}
                         />
                       ) : (
-                        <ImageIcon size={40} className="text-slate-300" />
+                        <ImageIcon size={28} className="text-slate-300" />
                       )}
                     </div>
-                    <div className="p-4 flex flex-col flex-1">
-                      <div className="flex items-center gap-2 text-xs font-bold text-[#159447] mb-2 uppercase tracking-wider">
-                        <span>{item.category}</span>
+                    <div className="p-2.5 sm:p-4 flex flex-col flex-1 min-w-0">
+                      <div className="text-[10px] sm:text-xs font-bold text-[#159447] mb-1 sm:mb-2 uppercase tracking-wider truncate">
+                        {item.category}
                       </div>
-                      <h3 className="text-sm font-semibold text-[#1d293d] mb-3 leading-snug group-hover:text-[#159447] transition-colors line-clamp-3 flex-1">
+                      <h3 className="text-xs sm:text-sm font-semibold text-[#1d293d] leading-snug group-hover:text-[#159447] transition-colors line-clamp-2 sm:line-clamp-3 sm:min-h-[4.125em] flex-1">
                         {item.title}
                       </h3>
-                      <div className="mt-auto text-xs font-medium text-slate-500">{item.date}</div>
+                      <div className="mt-1.5 sm:mt-3 text-[11px] sm:text-xs font-medium text-slate-500">
+                        {item.date}
+                      </div>
                     </div>
                   </div>
                 </Link>
@@ -220,30 +210,11 @@ export default function BeritaClient({
           </div>
 
           {/* Pagination */}
-          {totalPages > 1 && (
-             <div className="mt-12 flex items-center justify-center gap-2 flex-wrap">
-               {/* Tombol Sebelumnya */}
-               <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className={`flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 ${currentPage === 1 ? 'cursor-not-allowed bg-slate-100 text-slate-400' : 'bg-white text-slate-600 border border-slate-200 hover:border-[#159447] hover:text-[#159447] shadow-sm'}`}>
-                 <ChevronLeft size={16} />
-               </button>
-               
-               {/* Angka Pagination */}
-               <div className="flex items-center gap-1.5">
-                 {getPageNumbers().map((page, idx) => page === '...' ? (
-                   <span key={`ellipsis-${idx}`} className="w-10 h-10 flex items-center justify-center text-slate-400 font-semibold text-sm">...</span>
-                 ) : (
-                   <button key={page} onClick={() => setCurrentPage(page as number)} className={`w-10 h-10 rounded-xl text-sm font-bold transition-all duration-200 ${currentPage === page ? 'bg-[#159447] text-white shadow-md shadow-green-200 scale-105' : 'bg-white text-slate-600 border border-slate-200 hover:border-[#159447] hover:text-[#159447]'}`}>
-                     {page}
-                   </button>
-                 ))}
-               </div>
-
-               {/* Tombol Selanjutnya */}
-               <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className={`flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 ${currentPage === totalPages ? 'cursor-not-allowed bg-slate-100 text-slate-400' : 'bg-[#159447] text-white hover:bg-[#127a3a] shadow-sm shadow-green-200'}`}>
-                 <ChevronRight size={16} />
-               </button>
-             </div>
-          )}
+          <Pagination
+            currentPage={currentPage}
+            totalPages={totalPages}
+            onPageChange={setCurrentPage}
+          />
         </div>
       </div>
     </main>

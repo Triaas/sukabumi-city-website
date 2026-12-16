@@ -210,12 +210,27 @@ export default function MediaTab({
               </p>
             </div>
 
-            <div className="aspect-video w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 shadow-sm">
+            <div
+              className="relative w-full overflow-hidden rounded-2xl border border-slate-200 bg-slate-900 shadow-sm"
+              style={{
+                position: 'relative',
+                width: '100%',
+                paddingBottom: '56.25%',
+                height: 0,
+              }}
+            >
               <iframe
                 src={previewEmbedUrl}
                 title={formData.youtubeTitle || 'Pratinjau Video'}
-                className="h-full w-full border-0"
-                loading="lazy"
+                className="absolute inset-0 block h-full w-full border-0"
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  height: '100%',
+                  border: 0,
+                }}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 referrerPolicy="strict-origin-when-cross-origin"
                 allowFullScreen

@@ -23,6 +23,7 @@ import { normalizeYoutubeEmbedUrl } from '@/lib/site-settings/defaults'
 import { sanitizeSafeUrl } from '@/lib/security/sanitize'
 import PdfViewer from '@/components/PdfViewer'
 import HomePopupModal from '@/components/HomePopupModal'
+import Pagination from '@/components/Pagination'
 import type {
   SiteSettingsMap,
   HeroSettings,
@@ -734,7 +735,7 @@ function Opd({
     <>
       <section
         id="opd"
-        className="bg-white bg-rereng-kujang px-4 py-10 md:px-8 lg:px-12 md:py-16"
+        className="bg-white bg-rereng-kujang px-4 pt-10 md:px-8 lg:px-12 md:pt-16"
       >
         <div className="relative z-10 mx-auto max-w-[1400px]">
           <SectionHeading subtitle={settings.subtitle}>
@@ -1274,29 +1275,7 @@ function TransparansiDokumen() {
     (currentPage + 1) * itemsPerPage
   )
 
-  const handlePrevPage = () => {
-    setCurrentPage((prev) => Math.max(0, prev - 1))
-  }
-
-  const handleNextPage = () => {
-    setCurrentPage((prev) => Math.min(totalPages - 1, prev + 1))
-  }
-
   const activePage = currentPage + 1
-  const getPageNumbers = (): (number | '...')[] => {
-    if (totalPages <= 7) {
-      return Array.from({ length: totalPages }, (_, i) => i + 1)
-    }
-    const pages: (number | '...')[] = []
-    const left = Math.max(2, activePage - 1)
-    const right = Math.min(totalPages - 1, activePage + 1)
-    pages.push(1)
-    if (left > 2) pages.push('...')
-    for (let i = left; i <= right; i++) pages.push(i)
-    if (right < totalPages - 1) pages.push('...')
-    pages.push(totalPages)
-    return pages
-  }
 
   const handleViewClick = (doc: TransparansiDoc) => {
     setSelectedDocument(doc)
@@ -1480,69 +1459,13 @@ function TransparansiDokumen() {
             )}
           </div>
 
-          {totalPages > 1 && (
-            <nav
-              aria-label="Navigasi halaman dokumen transparansi"
-              className="mt-10 flex items-center justify-center gap-2 flex-wrap"
-            >
-              <button
-                type="button"
-                onClick={handlePrevPage}
-                disabled={currentPage === 0}
-                aria-label="Halaman sebelumnya"
-                className={`flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#159447]/30 ${
-                  currentPage === 0
-                    ? 'cursor-not-allowed bg-slate-100 text-slate-400'
-                    : 'cursor-pointer bg-white text-slate-600 border border-slate-200 hover:border-[#159447] hover:text-[#159447] shadow-sm'
-                }`}
-              >
-                <ChevronLeft size={16} aria-hidden="true" />
-              </button>
-
-              <div className="flex items-center gap-1.5 flex-wrap justify-center">
-                {getPageNumbers().map((page, idx) =>
-                  page === '...' ? (
-                    <span
-                      key={`ellipsis-${idx}`}
-                      aria-hidden="true"
-                      className="w-10 h-10 flex items-center justify-center text-slate-400 font-semibold text-sm"
-                    >
-                      ...
-                    </span>
-                  ) : (
-                    <button
-                      key={page}
-                      type="button"
-                      onClick={() => setCurrentPage(page - 1)}
-                      aria-label={`Halaman ${page}`}
-                      aria-current={activePage === page ? 'page' : undefined}
-                      className={`w-10 h-10 rounded-xl text-sm font-bold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#159447]/30 cursor-pointer ${
-                        activePage === page
-                          ? 'bg-[#159447] text-white shadow-md shadow-green-200 scale-105'
-                          : 'bg-white text-slate-600 border border-slate-200 hover:border-[#159447] hover:text-[#159447]'
-                      }`}
-                    >
-                      {page}
-                    </button>
-                  )
-                )}
-              </div>
-
-              <button
-                type="button"
-                onClick={handleNextPage}
-                disabled={currentPage === totalPages - 1}
-                aria-label="Halaman selanjutnya"
-                className={`flex items-center gap-1.5 rounded-xl px-4 py-2.5 text-sm font-semibold transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-[#159447]/30 ${
-                  currentPage === totalPages - 1
-                    ? 'cursor-not-allowed bg-slate-100 text-slate-400'
-                    : 'cursor-pointer bg-[#159447] text-white hover:bg-[#127a3a] shadow-sm shadow-green-200'
-                }`}
-              >
-                <ChevronRight size={16} aria-hidden="true" />
-              </button>
-            </nav>
-          )}
+          <Pagination
+            currentPage={activePage}
+            totalPages={totalPages}
+            onPageChange={(page) => setCurrentPage(page - 1)}
+            ariaLabel="Navigasi halaman dokumen transparansi"
+            className="mt-10"
+          />
         </div>
 
         {selectedDocument &&
@@ -1966,7 +1889,7 @@ function MediaSection({ settings }: { settings: MediaSettings }) {
   }, [])
 
   return (
-    <section className="bg-white bg-rereng-kujang px-4 pb-8 sm:pb-10 md:px-8 lg:px-12 md:pb-16">
+    <section className="bg-white bg-rereng-kujang px-4 md:px-8 lg:px-12">
       <div className="relative z-10 mx-auto grid max-w-[1400px] grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12 lg:items-start">
         <div className="lg:col-span-4 lg:relative lg:h-full">
           <div
@@ -2038,12 +1961,27 @@ function MediaSection({ settings }: { settings: MediaSettings }) {
             data-tts="Video profil Kota Sukabumi"
             className="group p-1 sm:p-1.5 rounded-[18px] sm:rounded-[22px] bg-slate-200/25 border border-slate-300/75 transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col"
           >
-            <div className="aspect-video w-full overflow-hidden rounded-[14px] sm:rounded-2xl border border-slate-200/90 bg-slate-900 shadow-sm transition-all duration-300 group-hover:border-[#159447]/40">
+            <div
+              className="relative w-full overflow-hidden rounded-[14px] sm:rounded-2xl border border-slate-200/90 bg-slate-900 shadow-sm transition-all duration-300 group-hover:border-[#159447]/40"
+              style={{
+                position: 'relative',
+                width: '100%',
+                paddingBottom: '56.25%',
+                height: 0,
+              }}
+            >
               <iframe
                 src={normalizeYoutubeEmbedUrl(settings.youtubeEmbedUrl)}
                 title={settings.youtubeTitle || 'Profil Kota Sukabumi'}
-                className="h-full w-full border-0"
-                loading="lazy"
+                className="absolute inset-0 block h-full w-full border-0"
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  left: 0,
+                  width: '100%',
+                  height: '100%',
+                  border: 0,
+                }}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
                 referrerPolicy="strict-origin-when-cross-origin"
                 allowFullScreen

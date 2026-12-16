@@ -402,3 +402,24 @@ body:has([data-not-found-page='true']) [data-public-chrome='true'] {
     transition: none;
   }
 }
+
+@keyframes chart-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-chart-fade-in {
+  animation: chart-fade-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-chart-fade-in {
+    animation: none;
+  }
+}

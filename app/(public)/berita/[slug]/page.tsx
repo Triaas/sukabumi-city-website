@@ -128,7 +128,7 @@ export default async function ArticlePage({
   const relatedNews = await getRelatedNews(mainCategory, slug);
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
+    <main className="min-h-screen bg-white">
       {/* Spacer Navbar */}
       <div className="h-28 sm:h-32 md:h-36 bg-[#1b293c]"></div>
 
@@ -144,8 +144,8 @@ export default async function ArticlePage({
         </div>
       )}
 
-      <section className="py-12 md:py-16">
-        <div className="container mx-auto px-4 md:px-8 lg:px-12 max-w-[1200px]">
+      <section className="bg-white bg-rereng-kujang py-12 md:py-16">
+        <div className="relative z-10 container mx-auto px-4 md:px-8 lg:px-12 max-w-[1200px]">
           <div className="mb-8">
             <Link
               href="/berita"
@@ -297,7 +297,7 @@ export default async function ArticlePage({
                         ? `${news.title} || Berita ini dirilis pada tanggal ${news.date}`
                         : news.title
                     }
-                    className="group p-1.5 rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col"
+                    className="group p-1.5 rounded-[22px] bg-slate-200/25 border border-slate-300/75 transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col"
                   >
                     {/* Inner Main Card */}
                     <div className="flex flex-col flex-1 rounded-2xl bg-white border border-slate-200/90 overflow-hidden shadow-sm transition-all duration-300 group-hover:border-[#159447]/40">
