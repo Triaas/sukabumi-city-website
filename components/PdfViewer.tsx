@@ -131,56 +131,59 @@ export default function PdfViewer({ url, title, className = '' }: PdfViewerProps
       const targetWidth = Math.max(200, containerWidth - horizontalPadding)
       const dpr = Math.min(window.devicePixelRatio || 1, 2)
 
-      for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
-        if (cancelled) return
+      try {
+        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+          if (cancelled || pdfDocRef.current !== pdf) return
 
-        const page = await pdf.getPage(pageNum)
-        if (cancelled) return
+          const page = await pdf.getPage(pageNum)
+          if (cancelled || pdfDocRef.current !== pdf) return
 
-        const baseViewport = page.getViewport({ scale: 1 })
-        const fitScale = targetWidth / baseViewport.width
-        const cssViewport = page.getViewport({ scale: fitScale * scale })
-        const renderViewport = page.getViewport({ scale: fitScale * scale * dpr })
+          const baseViewport = page.getViewport({ scale: 1 })
+          const fitScale = targetWidth / baseViewport.width
+          const cssViewport = page.getViewport({ scale: fitScale * scale })
+          const renderViewport = page.getViewport({ scale: fitScale * scale * dpr })
 
-        const pageWrapper = document.createElement('div')
-        pageWrapper.className =
-          'relative bg-white shadow-sm rounded-md overflow-hidden border border-slate-200/80 shrink-0'
-        pageWrapper.style.width = `${Math.floor(cssViewport.width)}px`
-        pageWrapper.style.height = `${Math.floor(cssViewport.height)}px`
+          const pageWrapper = document.createElement('div')
+          pageWrapper.className =
+            'relative bg-white shadow-sm rounded-md overflow-hidden border border-slate-200/80 shrink-0'
+          pageWrapper.style.width = `${Math.floor(cssViewport.width)}px`
+          pageWrapper.style.height = `${Math.floor(cssViewport.height)}px`
 
-        const canvas = document.createElement('canvas')
-        canvas.width = Math.floor(renderViewport.width)
-        canvas.height = Math.floor(renderViewport.height)
-        canvas.style.width = `${Math.floor(cssViewport.width)}px`
-        canvas.style.height = `${Math.floor(cssViewport.height)}px`
-        canvas.className = 'block'
+          const canvas = document.createElement('canvas')
+          canvas.width = Math.floor(renderViewport.width)
+          canvas.height = Math.floor(renderViewport.height)
+          canvas.style.width = `${Math.floor(cssViewport.width)}px`
+          canvas.style.height = `${Math.floor(cssViewport.height)}px`
+          canvas.className = 'block'
 
-        pageWrapper.appendChild(canvas)
-        host.appendChild(pageWrapper)
+          pageWrapper.appendChild(canvas)
+          host.appendChild(pageWrapper)
 
-        const context = canvas.getContext('2d')
-        if (!context) continue
+          const context = canvas.getContext('2d')
+          if (!context) continue
 
-        const renderTask = page.render({
-          canvas,
-          canvasContext: context,
-          viewport: renderViewport,
-        })
-        renderTasks.push(renderTask)
+          const renderTask = page.render({
+            canvas,
+            canvasContext: context,
+            viewport: renderViewport,
+          })
+          renderTasks.push(renderTask)
 
-        try {
           await renderTask.promise
-        } catch (err: unknown) {
-          if (
-            err &&
-            typeof err === 'object' &&
-            'name' in err &&
-            (err as { name?: string }).name === 'RenderingCancelledException'
-          ) {
-            return
-          }
-          console.error(`Gagal merender halaman ${pageNum}:`, err)
         }
+      } catch (err: unknown) {
+        if (cancelled || pdfDocRef.current !== pdf) return
+        if (
+          err &&
+          typeof err === 'object' &&
+          (('name' in err && (err as { name?: string }).name === 'RenderingCancelledException') ||
+            ('message' in err &&
+              typeof (err as { message?: unknown }).message === 'string' &&
+              (err as { message: string }).message.includes('Transport destroyed')))
+        ) {
+          return
+        }
+        console.error('Gagal merender halaman PDF:', err)
       }
     }
 

@@ -1,4 +1,4 @@
-import pool from './pool';
+import pool, { isUndefinedTableError, queryWithTableFallback } from './pool';
 import type {
   BeritaPublic,
   BeritaDetailPublic,
@@ -157,7 +157,9 @@ export async function getNewsBySlug(
       categories,
     };
   } catch (error) {
-    console.error('Error fetching news detail:', error);
+    if (!isUndefinedTableError(error)) {
+      console.error('Error fetching news detail:', error);
+    }
     return null;
   }
 }
@@ -169,15 +171,7 @@ export async function getNewsBySlug(
 export async function getAllNews(limit: number = 100): Promise<BeritaPublic[]> {
   const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 100;
 
-  const unionQuery = `
-    WITH recent_wp_posts AS (
-      SELECT p.id, p.post_title, p.post_name, p.post_date
-      FROM wp_posts p
-      WHERE p.post_type = 'post'
-        AND p.post_status = 'publish'
-      ORDER BY p.post_date DESC
-      LIMIT $1
-    ),
+  const nativeBeritaCte = `
     recent_native_berita AS (
       SELECT
         b.title::text AS title,
@@ -199,39 +193,10 @@ export async function getAllNews(limit: number = 100): Promise<BeritaPublic[]> {
       ORDER BY COALESCE(b.published_at, b.created_at) DESC
       LIMIT $1
     )
-    SELECT
-      title,
-      slug,
-      date,
-      featured_image,
-      category
-    FROM (
-      SELECT title, slug, date, featured_image, category
-      FROM recent_native_berita
-
-      UNION ALL
-
-      SELECT
-        wp.post_title::text AS title,
-        wp.post_name::text AS slug,
-        wp.post_date::timestamptz AS date,
-        (SELECT guid FROM wp_posts WHERE id::text = (
-            SELECT meta_value FROM wp_postmeta WHERE post_id = wp.id AND meta_key = '_thumbnail_id' LIMIT 1
-        ) LIMIT 1)::text AS featured_image,
-        (SELECT STRING_AGG(t.name, ', ')
-         FROM wp_terms t
-         INNER JOIN wp_term_taxonomy tt ON t.term_id = tt.term_id
-         INNER JOIN wp_term_relationships tr ON tr.term_taxonomy_id = tt.term_taxonomy_id
-         WHERE tr.object_id = wp.id AND tt.taxonomy = 'category')::text AS category
-      FROM recent_wp_posts wp
-    ) combined_news
-    ORDER BY date DESC
-    LIMIT $1
   `;
 
-  // Query fallback ke wp_posts saja apabila tabel public.berita belum dieksekusi di DB
-  const wpOnlyQuery = `
-    WITH recent_wp_posts AS (
+  const wpPostsCte = `
+    recent_wp_posts AS (
       SELECT p.id, p.post_title, p.post_name, p.post_date
       FROM wp_posts p
       WHERE p.post_type = 'post'
@@ -239,36 +204,60 @@ export async function getAllNews(limit: number = 100): Promise<BeritaPublic[]> {
       ORDER BY p.post_date DESC
       LIMIT $1
     )
-    SELECT 
-      wp.post_title AS title,
-      wp.post_name AS slug,
-      wp.post_date AS date,
+  `;
+
+  const wpPostsSelect = `
+    SELECT
+      wp.post_title::text AS title,
+      wp.post_name::text AS slug,
+      wp.post_date::timestamptz AS date,
       (SELECT guid FROM wp_posts WHERE id::text = (
           SELECT meta_value FROM wp_postmeta WHERE post_id = wp.id AND meta_key = '_thumbnail_id' LIMIT 1
-      ) LIMIT 1) AS featured_image,
-      (SELECT STRING_AGG(t.name, ', ') 
-       FROM wp_terms t 
-       INNER JOIN wp_term_taxonomy tt ON t.term_id = tt.term_id 
-       INNER JOIN wp_term_relationships tr ON tr.term_taxonomy_id = tt.term_taxonomy_id 
-       WHERE tr.object_id = wp.id AND tt.taxonomy = 'category') AS category
+      ) LIMIT 1)::text AS featured_image,
+      (SELECT STRING_AGG(t.name, ', ')
+       FROM wp_terms t
+       INNER JOIN wp_term_taxonomy tt ON t.term_id = tt.term_id
+       INNER JOIN wp_term_relationships tr ON tr.term_taxonomy_id = tt.term_taxonomy_id
+       WHERE tr.object_id = wp.id AND tt.taxonomy = 'category')::text AS category
     FROM recent_wp_posts wp
+  `;
+
+  const unionQuery = `
+    WITH ${wpPostsCte},
+    ${nativeBeritaCte}
+    SELECT title, slug, date, featured_image, category
+    FROM (
+      SELECT title, slug, date, featured_image, category
+      FROM recent_native_berita
+
+      UNION ALL
+
+      ${wpPostsSelect}
+    ) combined_news
+    ORDER BY date DESC
+    LIMIT $1
+  `;
+
+  const nativeOnlyQuery = `
+    WITH ${nativeBeritaCte}
+    SELECT title, slug, date, featured_image, category
+    FROM recent_native_berita
+    ORDER BY date DESC
+  `;
+
+  // Query fallback ke wp_posts saja apabila tabel public.berita belum dieksekusi di DB
+  const wpOnlyQuery = `
+    WITH ${wpPostsCte}
+    ${wpPostsSelect}
     ORDER BY wp.post_date DESC
   `;
 
   try {
     await ensureBeritaCategoriesTable();
-    let rows: any[] = [];
-    try {
-      const result = await pool.query(unionQuery, [safeLimit]);
-      rows = result.rows;
-    } catch (unionError: any) {
-      if (unionError?.code === '42P01') {
-        const fallbackResult = await pool.query(wpOnlyQuery, [safeLimit]);
-        rows = fallbackResult.rows;
-      } else {
-        throw unionError;
-      }
-    }
+    const rows = await queryWithTableFallback(
+      [unionQuery, nativeOnlyQuery, wpOnlyQuery],
+      [safeLimit]
+    );
 
     return rows.map((news: any): BeritaPublic => {
       const filteredCategories = extractCategoryList(news.category);
@@ -299,8 +288,8 @@ export async function getRelatedNews(
 ): Promise<BeritaPublic[]> {
   const safeLimit = Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : 4;
 
-  const unionRelatedQuery = `
-    WITH matched_native AS (
+  const matchedNativeCte = `
+    matched_native AS (
       SELECT
         b.title::text AS title,
         b.slug::text AS slug,
@@ -331,7 +320,10 @@ export async function getRelatedNews(
         )
       ORDER BY COALESCE(b.published_at, b.created_at) DESC
       LIMIT $3
-    ),
+    )
+  `;
+
+  const matchedWpCte = `
     matched_wp_posts AS (
       SELECT p.id, p.post_title, p.post_name, p.post_date
       FROM wp_posts p
@@ -350,6 +342,27 @@ export async function getRelatedNews(
       ORDER BY p.post_date DESC
       LIMIT $3
     )
+  `;
+
+  const matchedWpSelect = `
+    SELECT
+      wp.post_title::text AS title,
+      wp.post_name::text AS slug,
+      wp.post_date::timestamptz AS date,
+      (SELECT guid FROM wp_posts WHERE id::text = (
+          SELECT meta_value FROM wp_postmeta WHERE post_id = wp.id AND meta_key = '_thumbnail_id' LIMIT 1
+      ) LIMIT 1)::text AS featured_image,
+      (SELECT STRING_AGG(t.name, ', ')
+       FROM wp_terms t
+       INNER JOIN wp_term_taxonomy tt ON t.term_id = tt.term_id
+       INNER JOIN wp_term_relationships tr ON tr.term_taxonomy_id = tt.term_taxonomy_id
+       WHERE tr.object_id = wp.id AND tt.taxonomy = 'category')::text AS category
+    FROM matched_wp_posts wp
+  `;
+
+  const unionRelatedQuery = `
+    WITH ${matchedNativeCte},
+    ${matchedWpCte}
     SELECT title, slug, date, featured_image, category
     FROM (
       SELECT title, slug, date, featured_image, category
@@ -357,82 +370,33 @@ export async function getRelatedNews(
 
       UNION ALL
 
-      SELECT
-        wp.post_title::text AS title,
-        wp.post_name::text AS slug,
-        wp.post_date::timestamptz AS date,
-        (SELECT guid FROM wp_posts WHERE id::text = (
-            SELECT meta_value FROM wp_postmeta WHERE post_id = wp.id AND meta_key = '_thumbnail_id' LIMIT 1
-        ) LIMIT 1)::text AS featured_image,
-        (SELECT STRING_AGG(t.name, ', ')
-         FROM wp_terms t
-         INNER JOIN wp_term_taxonomy tt ON t.term_id = tt.term_id
-         INNER JOIN wp_term_relationships tr ON tr.term_taxonomy_id = tt.term_taxonomy_id
-         WHERE tr.object_id = wp.id AND tt.taxonomy = 'category')::text AS category
-      FROM matched_wp_posts wp
+      ${matchedWpSelect}
     ) sub
     ORDER BY sub.date DESC
     LIMIT $3
   `;
 
+  const nativeOnlyRelatedQuery = `
+    WITH ${matchedNativeCte}
+    SELECT title, slug, date, featured_image, category
+    FROM matched_native
+    ORDER BY date DESC
+    LIMIT $3
+  `;
+
   const wpOnlyRelatedQuery = `
-    WITH matched_wp_posts AS (
-      SELECT p.id, p.post_title, p.post_name, p.post_date
-      FROM wp_posts p
-      WHERE p.post_type = 'post'
-        AND p.post_status = 'publish'
-        AND p.post_name != $1
-        AND EXISTS (
-          SELECT 1
-          FROM wp_term_relationships tr
-          INNER JOIN wp_term_taxonomy tt ON tr.term_taxonomy_id = tt.term_taxonomy_id
-          INNER JOIN wp_terms t ON tt.term_id = t.term_id
-          WHERE tr.object_id = p.id
-            AND tt.taxonomy = 'category'
-            AND t.name ILIKE $2
-        )
-      ORDER BY p.post_date DESC
-      LIMIT $3
-    )
-    SELECT 
-      wp.post_title AS title,
-      wp.post_name AS slug,
-      wp.post_date AS date,
-      (SELECT guid FROM wp_posts WHERE id::text = (
-          SELECT meta_value FROM wp_postmeta WHERE post_id = wp.id AND meta_key = '_thumbnail_id' LIMIT 1
-      ) LIMIT 1) AS featured_image,
-      (SELECT STRING_AGG(t.name, ', ') 
-       FROM wp_terms t 
-       INNER JOIN wp_term_taxonomy tt ON t.term_id = tt.term_id 
-       INNER JOIN wp_term_relationships tr ON tr.term_taxonomy_id = tt.term_taxonomy_id 
-       WHERE tr.object_id = wp.id AND tt.taxonomy = 'category') AS category
-    FROM matched_wp_posts wp
+    WITH ${matchedWpCte}
+    ${matchedWpSelect}
     ORDER BY wp.post_date DESC
     LIMIT $3
   `;
 
   try {
     await ensureBeritaCategoriesTable();
-    let rows: any[] = [];
-    try {
-      const result = await pool.query(unionRelatedQuery, [
-        currentSlug,
-        `%${category}%`,
-        safeLimit,
-      ]);
-      rows = result.rows;
-    } catch (unionError: any) {
-      if (unionError?.code === '42P01') {
-        const fallbackResult = await pool.query(wpOnlyRelatedQuery, [
-          currentSlug,
-          `%${category}%`,
-          safeLimit,
-        ]);
-        rows = fallbackResult.rows;
-      } else {
-        throw unionError;
-      }
-    }
+    const rows = await queryWithTableFallback(
+      [unionRelatedQuery, nativeOnlyRelatedQuery, wpOnlyRelatedQuery],
+      [currentSlug, `%${category}%`, safeLimit]
+    );
 
     return rows.map((news: any): BeritaPublic => {
       const filteredCategories = extractCategoryList(news.category);

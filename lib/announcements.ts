@@ -1,6 +1,6 @@
 'use server'
 
-import pool from './db';
+import pool, { isUndefinedTableError, queryWithTableFallback } from './db';
 import { getCurrentUser } from './auth';
 
 export interface AnnouncementItem {
@@ -52,8 +52,8 @@ export interface AnnouncementDetail {
 //    Menggabungkan pengumuman CMS (`public.pengumuman`) dengan arsip `wp_posts`.
 //    Jika tabel CMS belum ada (42P01), fallback ke arsip saja.
 export async function getAnnouncements(): Promise<AnnouncementItem[]> {
-    const unionQuery = `
-      WITH native_pengumuman AS (
+    const nativeAnnouncementsCte = `
+      native_pengumuman AS (
         SELECT
           pg.id::bigint AS id,
           pg.title::text AS title,
@@ -64,7 +64,11 @@ export async function getAnnouncements(): Promise<AnnouncementItem[]> {
         FROM public.pengumuman pg
         WHERE UPPER(pg.status) IN ('PUBLISHED', 'PUBLISH')
           AND (pg.published_at IS NULL OR pg.published_at <= NOW())
-      ),
+      )
+    `;
+
+    const unionQuery = `
+      WITH ${nativeAnnouncementsCte},
       ${LEGACY_ANNOUNCEMENTS_CTE}
       SELECT id, title, slug, raw_date, image, source
       FROM (
@@ -72,6 +76,13 @@ export async function getAnnouncements(): Promise<AnnouncementItem[]> {
         UNION ALL
         SELECT * FROM legacy_pengumuman
       ) combined
+      ORDER BY raw_date DESC
+    `;
+
+    const nativeOnlyQuery = `
+      WITH ${nativeAnnouncementsCte}
+      SELECT id, title, slug, raw_date, image, source
+      FROM native_pengumuman
       ORDER BY raw_date DESC
     `;
 
@@ -83,15 +94,18 @@ export async function getAnnouncements(): Promise<AnnouncementItem[]> {
     `;
 
     try {
-        let rows: any[] = [];
-        try {
-            const result = await pool.query(unionQuery);
-            rows = result.rows;
-        } catch (unionError: any) {
-            if (unionError?.code !== '42P01') throw unionError;
-            const fallback = await pool.query(legacyOnlyQuery);
-            rows = fallback.rows;
-        }
+        const rows = await queryWithTableFallback<{
+            id: number | string;
+            title: string;
+            slug: string;
+            raw_date: Date | string;
+            image: string | null;
+            source: 'cms' | 'wp';
+        }>([
+            unionQuery,
+            nativeOnlyQuery,
+            legacyOnlyQuery,
+        ]);
 
         // Slug yang sama di CMS dan arsip: pakai versi CMS, karena halaman detail juga memprioritaskannya.
         const cmsSlugs = new Set(
@@ -114,7 +128,9 @@ export async function getAnnouncements(): Promise<AnnouncementItem[]> {
                 image: row.image || DEFAULT_ANNOUNCEMENT_IMAGE,
             }));
     } catch (error) {
-        console.error('Gagal mengambil data pengumuman:', error);
+        if (!isUndefinedTableError(error)) {
+            console.error('Gagal mengambil data pengumuman:', error);
+        }
         return [];
     }
 }

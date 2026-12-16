@@ -1,4 +1,4 @@
-import { Pool, type PoolConfig } from 'pg';
+import { Pool, type PoolConfig, type QueryResultRow } from 'pg';
 
 const LOCAL_DB_HOSTS = new Set(['localhost', '127.0.0.1', '::1']);
 
@@ -62,6 +62,36 @@ export const pool = globalThis.__sukabumiPgPool ?? createSharedPool();
 
 if (!globalThis.__sukabumiPgPool) {
   globalThis.__sukabumiPgPool = pool;
+}
+
+export function isUndefinedTableError(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: string }).code === '42P01'
+  );
+}
+
+/**
+ * Menjalankan daftar kueri SQL secara berurutan dan berpindah ke kueri berikutnya
+ * apabila tabel belum tersedia (`42P01`), misalnya saat arsip opsional `wp_posts` belum diimpor.
+ */
+export async function queryWithTableFallback<T extends QueryResultRow = QueryResultRow>(
+  queries: string[],
+  params: unknown[] = []
+): Promise<T[]> {
+  for (const sql of queries) {
+    try {
+      const result = await pool.query<T>(sql, params);
+      return result.rows;
+    } catch (error) {
+      if (!isUndefinedTableError(error)) {
+        throw error;
+      }
+    }
+  }
+  return [];
 }
 
 export default pool;

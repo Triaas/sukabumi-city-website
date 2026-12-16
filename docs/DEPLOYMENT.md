@@ -125,7 +125,7 @@ Berdasarkan audit langsung terhadap kueri SQL pada kode aplikasi (`app/` dan `li
    - `public.event_banners` — dibuat otomatis oleh fungsi `ensureEventBannersTable()` di `lib/banner/actions.ts`.
    - `public.transparansi` — dibuat otomatis oleh fungsi `ensureTransparansiTable()` di `lib/transparansi/actions.ts`.
 3. **Tabel arsip warisan yang BELUM memiliki berkas migrasi `.sql` di `migrations/` (opsional untuk arsip lama, berasal dari dump WordPress)**:
-   - **Tabel arsip warisan WordPress (`wp_posts`, `wp_postmeta`, `wp_terms`, `wp_term_taxonomy`, `wp_term_relationships`)** — Digunakan oleh `lib/db/news-public.ts`, `lib/announcements.ts`, dan `lib/berita/slug.ts` sebagai sumber arsip berita & pengumuman lama (*legacy fallback* / `UNION ALL`). Jika tim IT ingin menampilkan arsip lama dari portal sebelumnya, **wajib mengimpor dump database WordPress yang telah dikonversi ke PostgreSQL terlebih dahulu** sebelum langkah migrasi di bawah ini.
+   - **Tabel arsip warisan WordPress (`wp_posts`, `wp_postmeta`, `wp_terms`, `wp_term_taxonomy`, `wp_term_relationships`, serta opsional `wp_users`)** — Digunakan oleh `lib/db/news-public.ts`, `lib/announcements.ts`, dan `lib/berita/slug.ts` sebagai sumber arsip berita & pengumuman lama (*legacy fallback* / `UNION ALL`). Tabel-tabel ini **aman bila belum ada saat server baru pertama kali dinyalakan**, karena kueri publik otomatis jatuh kembali (*fallback*) ke tabel CMS (`public.berita` dan `public.pengumuman`). Apabila instansi ingin menampilkan arsip lama dari WordPress saat *go-live*, ikuti panduan konversi pada **Bagian 4.4**.
 
 ### 4.2. Membuat Database Baru (Opsional jika Belum Ada)
 
@@ -163,10 +163,12 @@ pnpm run seed:users
 psql "$DATABASE_URL" -f migrations/006_create_pengumuman_table.sql
 
 # 6. Terapkan migrasi tambahan & optimasi: indeks publik berita, public.berita_categories,
-#    kolom foto profil (users.avatar_url), kolom Google Authenticator (TOTP), dan kolom uuid public.berita
+#    kolom foto profil (users.avatar_url), kolom Google Authenticator (TOTP), kolom uuid public.berita,
+#    dan kolom author_id pada public.pengumuman
 psql "$DATABASE_URL" -f scripts/migrations.sql
 psql "$DATABASE_URL" -f migrations/009_add_totp_step_up.sql
 psql "$DATABASE_URL" -f migrations/011_add_berita_uuid.sql
+psql "$DATABASE_URL" -f migrations/013_add_pengumuman_author_id.sql
 
 # 7. Buat tabel public.site_settings dan isi konfigurasi bawaan beranda/header/footer
 pnpm run seed:settings
@@ -179,6 +181,52 @@ psql "$DATABASE_URL" -f migrations/008_replace_welcome_with_popup_setting.sql
 > - Jika menggunakan variabel terpisah (`DB_HOST`, `DB_USER`, `DB_NAME`) alih-alih `DATABASE_URL`, ganti `psql "$DATABASE_URL"` dengan `psql -h localhost -U smi_app -d db_smi_prod`.
 > - Skrip `pnpm run seed:users` bersifat *idempotent*: aman dijalankan ulang karena tidak menimpa akun yang sudah ada kecuali dijalankan dengan argumen `--reset`.
 > - Pastikan langkah 4 (`pnpm run seed:users`) dijalankan **sebelum** `scripts/migrations.sql`, karena `scripts/migrations.sql` turut menambahkan kolom `avatar_url` dan TOTP pada tabel `public.users` & `public.sessions`.
+
+### 4.4. Impor & Konversi Data WordPress Terbaru saat Go-Live (MySQL ke PostgreSQL)
+
+Repositori Git **tidak menyimpan** dump database maupun folder media lokal (`public/uploads/*` dan `public/wp-content/uploads/` sudah dikecualikan di `.gitignore`). Ketika portal WordPress lama masih terus diperbarui hingga hari *cutover*, tim IT cukup mengambil snapshot WordPress terbaru saat *go-live* dengan langkah berikut:
+
+1. **Siapkan dump MySQL WordPress terbaru** di server staging/lokal sementara (misalnya `wp_latest.sql`), lalu muat ke instance MySQL/MariaDB sementara agar bisa dibaca oleh `pgloader`.
+2. **Konversi ke PostgreSQL menggunakan `pgloader`** (cukup salin tabel arsip yang dibutuhkan aplikasi: `wp_posts`, `wp_postmeta`, `wp_terms`, `wp_term_taxonomy`, `wp_term_relationships`, dan opsional `wp_users` untuk nama penulis pengumuman lama):
+
+```lisp
+-- Simpan sebagai wp_to_pg.load (ganti kredensial & nama database sesuai environment)
+LOAD DATABASE
+  FROM mysql://wp_user:wp_pass@127.0.0.1:3306/wp_sukabumi
+  INTO postgresql://smi_app:ganti_sandi@127.0.0.1:5432/db_smi_prod
+
+WITH include drop, create tables, create indexes, reset sequences,
+     workers = 4, concurrency = 1
+
+SET PostgreSQL PARAMETERS
+  search_path TO 'public'
+
+INCLUDING ONLY TABLE NAMES MATCHING
+  'wp_posts', 'wp_postmeta', 'wp_terms', 'wp_term_taxonomy', 'wp_term_relationships', 'wp_users'
+
+BEFORE LOAD DO
+  $$ DROP TABLE IF EXISTS wp_posts, wp_postmeta, wp_terms, wp_term_taxonomy, wp_term_relationships, wp_users CASCADE; $$;
+```
+
+Jalankan konversi:
+```bash
+sudo apt install -y pgloader
+pgloader wp_to_pg.load
+```
+
+> **Catatan Prefix Tabel WordPress**: Jika database WordPress produksi memakai prefix selain `wp_` (misalnya `smi_posts`), ubah nama tabel saat ekspor atau ganti nama tabel hasil konversi di PostgreSQL agar tepat menjadi `wp_posts`, `wp_postmeta`, `wp_terms`, `wp_term_taxonomy`, `wp_term_relationships`, dan `wp_users` pada skema `public`.
+
+3. **Salin arsip media WordPress terbaru** ke `public/wp-content/uploads/` di server aplikasi (misalnya via `rsync -avz` dari server WordPress lama) agar gambar berita lama dan lampiran tetap tampil.
+4. **(Opsional) Impor dokumen Transparansi dari arsip `public/wp-content/uploads/`**:
+```bash
+# Simulasi terlebih dahulu tanpa menulis ke DB / menyalin file
+node scripts/import-wp-transparansi.mjs --dry-run
+
+# Eksekusi impor ke public/uploads/transparansi/ dan tabel public.transparansi
+node scripts/import-wp-transparansi.mjs
+```
+
+> **Urutan Aman**: Jalankan konversi tabel `wp_*` sebelum membuka akses publik, atau jalankan kapan saja tanpa mengganggu tabel CMS (`public.berita`, `public.pengumuman`, `public.users`, `public.site_settings`) karena tabel-tabel tersebut terpisah dan tidak disentuh oleh `wp_to_pg.load`.
 
 ---
 

@@ -171,7 +171,7 @@ export default function BeritaClient({
           </div>
 
           {/* Grid Berita */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 min-h-[400px]">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 min-h-[400px] content-start">
             {currentNews.length > 0 ? (
               currentNews.map((item, index) => (
                 /* Outer Transparent Wrapper (Double-Bezel) */
