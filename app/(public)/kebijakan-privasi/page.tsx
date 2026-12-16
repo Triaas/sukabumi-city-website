@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function KebijakanPrivasiPage() {
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white">
+    <main className="min-h-screen bg-white">
       {/* Hero Section */}
       <section
         className="relative text-white pt-36 pb-20 md:pt-44 md:pb-28 bg-cover bg-center bg-no-repeat"
@@ -37,8 +37,8 @@ export default function KebijakanPrivasiPage() {
       </section>
 
       {/* Content Section */}
-      <section className="py-16 md:py-24">
-        <div className="container mx-auto px-4 md:px-8 lg:px-12 max-w-[1400px]">
+      <section className="bg-white bg-rereng-kujang py-16 md:py-24">
+        <div className="container mx-auto px-4 md:px-8 lg:px-12 max-w-[1400px] relative z-10">
           <div className="max-w-6xl mx-auto">
             <div className="bg-white rounded-2xl shadow-lg p-8 md:p-12">
               <div className="text-lg text-[#29364a] leading-relaxed text-justify">

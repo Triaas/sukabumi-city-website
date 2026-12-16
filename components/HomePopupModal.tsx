@@ -7,6 +7,7 @@ import { sanitizeSafeUrl } from '@/lib/security/sanitize'
 import type { PopupSettings } from '@/lib/site-settings/types'
 
 const STORAGE_KEY_PREFIX = 'sukabumi_home_popup_dismissed:'
+const failedImageUrls = new Set<string>()
 
 function isExternalUrl(href: string): boolean {
   if (!href || href.startsWith('/')) return false
@@ -65,8 +66,45 @@ export default function HomePopupModal({
       // Ignore storage errors in restricted browser modes
     }
 
-    setIsOpen(true)
-  }, [isEligible, storageKey])
+    if (failedImageUrls.has(safeImageUrl)) {
+      setImageFailed(true)
+      setIsOpen(false)
+      return
+    }
+
+    let cancelled = false
+    const preloadImg = new window.Image()
+
+    preloadImg.onload = () => {
+      if (cancelled) return
+      if (preloadImg.naturalWidth > 0) {
+        setIsOpen(true)
+      } else {
+        failedImageUrls.add(safeImageUrl)
+        setImageFailed(true)
+        setIsOpen(false)
+      }
+    }
+
+    preloadImg.onerror = () => {
+      if (cancelled) return
+      failedImageUrls.add(safeImageUrl)
+      setImageFailed(true)
+      setIsOpen(false)
+    }
+
+    preloadImg.src = safeImageUrl
+
+    if (preloadImg.complete && preloadImg.naturalWidth > 0) {
+      setIsOpen(true)
+    }
+
+    return () => {
+      cancelled = true
+      preloadImg.onload = null
+      preloadImg.onerror = null
+    }
+  }, [isEligible, safeImageUrl, storageKey])
 
   const handleClose = useCallback(() => {
     setIsOpen(false)

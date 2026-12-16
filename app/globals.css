@@ -140,6 +140,29 @@ textarea {
   background-size: 24px 24px;
 }
 
+/* Subtle Sundanese Rereng Kujang background pattern */
+.bg-rereng-kujang {
+  position: relative;
+  overflow: clip;
+}
+
+.bg-rereng-kujang::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background-color: rgba(23, 33, 53, 0.035);
+  -webkit-mask-image: url('/images/Ragam_Hias_Sunda_-_Rereng_Kujang.svg');
+  mask-image: url('/images/Ragam_Hias_Sunda_-_Rereng_Kujang.svg');
+  -webkit-mask-repeat: repeat;
+  mask-repeat: repeat;
+  -webkit-mask-size: 360px auto;
+  mask-size: 360px auto;
+  -webkit-mask-position: center top;
+  mask-position: center top;
+}
+
 .continuous-slider .swiper-wrapper {
   transition-timing-function: linear !important;
 }

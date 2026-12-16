@@ -35,13 +35,13 @@ export default async function LeaderDetailPage({ params }: PageProps) {
   }
 
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 to-white pb-16 md:pb-24">
+    <main className="min-h-screen bg-white">
       {/* Spacer Navbar */}
       <div className="h-[68px] md:h-24 bg-[#1b293c]"></div>
 
       {/* Content Profile Section */}
-      <section className="py-6 sm:py-10 md:py-16">
-        <div className="container mx-auto px-4 md:px-8 lg:px-12 max-w-[1200px]">
+      <section className="bg-white bg-rereng-kujang py-6 sm:py-10 md:py-16 pb-16 md:pb-24">
+        <div className="relative z-10 container mx-auto px-4 md:px-8 lg:px-12 max-w-[1200px]">
           <div className="mb-4 md:mb-8">
             <Link
               href="/sejarah#hall-of-fame"

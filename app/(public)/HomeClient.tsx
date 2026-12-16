@@ -16,6 +16,7 @@ import {
   User,
 } from 'lucide-react'
 import { useState, useEffect, useRef, isValidElement } from 'react'
+import { createPortal } from 'react-dom'
 import { getAnnouncements, AnnouncementItem } from '@/lib/announcements'
 import { fetchNews } from '@/lib/news'
 import { normalizeYoutubeEmbedUrl } from '@/lib/site-settings/defaults'
@@ -148,9 +149,9 @@ function Profile({ settings }: { settings: ProfileSettings }) {
   return (
     <section
       id="profil"
-      className="bg-slate-50 px-4 py-10 md:px-8 lg:px-12 md:py-16"
+      className="bg-white bg-rereng-kujang px-4 py-10 md:px-8 lg:px-12 md:py-16"
     >
-      <div className="mx-auto max-w-[1400px]">
+      <div className="relative z-10 mx-auto max-w-[1400px]">
         <SectionHeading subtitle={settings.subtitle}>
           {settings.heading}
         </SectionHeading>
@@ -246,9 +247,9 @@ function EventSlider() {
   return (
     <section
       id="banner"
-      className="bg-white pt-10 pb-2 px-4 md:px-8 lg:px-12 scroll-mt-20"
+      className="bg-white bg-rereng-kujang pt-10 pb-2 px-4 md:px-8 lg:px-12 scroll-mt-20"
     >
-      <div className="mx-auto max-w-[1400px]">
+      <div className="relative z-10 mx-auto max-w-[1400px]">
         <div className="relative w-full h-[135px] sm:h-[195px] md:h-[270px] lg:h-[315px] rounded-2xl md:rounded-3xl overflow-hidden shadow-md group bg-slate-100">
           {isLoading ? (
             <div className="absolute inset-0 animate-pulse bg-slate-100" />
@@ -358,7 +359,7 @@ function AnnouncementList({ items }: { items: NewsItem[] }) {
               ? `${item.title} || Pengumuman ini dirilis pada tanggal ${item.date}`
               : item.title
           }
-          className="group p-1 sm:p-1.5 rounded-2xl sm:rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col"
+          className="group p-1 sm:p-1.5 rounded-2xl sm:rounded-[22px] bg-slate-200/25 border border-slate-300/75 transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col"
         >
           <div className="flex flex-row sm:flex-col flex-1 rounded-xl sm:rounded-2xl bg-white border border-slate-200/90 overflow-hidden shadow-sm transition-all duration-300 group-hover:border-[#159447]/40">
             <div className="w-24 h-24 sm:w-full sm:h-36 shrink-0 bg-[#fffbeb] flex items-center justify-center overflow-hidden">
@@ -410,7 +411,7 @@ function NewsCardList({ items }: { items: NewsItem[] }) {
               ? `${item.title} || Berita ini dirilis pada tanggal ${item.date}`
               : item.title
           }
-          className="group p-1 sm:p-1.5 rounded-2xl sm:rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col"
+          className="group p-1 sm:p-1.5 rounded-2xl sm:rounded-[22px] bg-slate-200/25 border border-slate-300/75 transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col"
         >
           <div className="flex flex-row sm:flex-col flex-1 rounded-xl sm:rounded-2xl bg-white border border-slate-200/90 overflow-hidden shadow-sm transition-all duration-300 group-hover:border-[#159447]/40">
             <div className="w-24 h-24 sm:w-full sm:h-36 shrink-0 bg-slate-100 flex items-center justify-center overflow-hidden">
@@ -448,7 +449,7 @@ function NewsCardList({ items }: { items: NewsItem[] }) {
 
 function CardSkeleton() {
   return (
-    <div className="p-1 sm:p-1.5 rounded-2xl sm:rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm flex flex-col">
+    <div className="p-1 sm:p-1.5 rounded-2xl sm:rounded-[22px] bg-slate-200/25 border border-slate-300/75 flex flex-col">
       <div className="flex flex-row sm:flex-col flex-1 rounded-xl sm:rounded-2xl bg-white border border-slate-200/90 overflow-hidden shadow-sm animate-pulse">
         <div className="w-24 h-24 sm:w-full sm:h-36 shrink-0 bg-slate-200" />
         <div className="p-2.5 sm:p-4 flex flex-col flex-1">
@@ -479,8 +480,8 @@ function News() {
   }, [])
 
   return (
-    <section id="berita" className="bg-white px-4 py-10 md:px-8 lg:px-12 md:py-16">
-      <div className="mx-auto max-w-[1400px]">
+    <section id="berita" className="bg-white bg-rereng-kujang px-4 py-10 md:px-8 lg:px-12 md:py-16">
+      <div className="relative z-10 mx-auto max-w-[1400px]">
         <SectionHeading subtitle="Pengumuman dan berita terbaru dari Kota Sukabumi.">
           Pengumuman {'&'} Berita
         </SectionHeading>
@@ -733,9 +734,9 @@ function Opd({
     <>
       <section
         id="opd"
-        className="bg-slate-50 px-4 py-10 md:px-8 lg:px-12 md:py-16"
+        className="bg-white bg-rereng-kujang px-4 py-10 md:px-8 lg:px-12 md:py-16"
       >
-        <div className="mx-auto max-w-[1400px]">
+        <div className="relative z-10 mx-auto max-w-[1400px]">
           <SectionHeading subtitle={settings.subtitle}>
             {settings.heading}
           </SectionHeading>
@@ -1363,9 +1364,9 @@ function TransparansiDokumen() {
   return (
     <section
       id="transparansi"
-      className="bg-white px-4 py-10 md:px-8 lg:px-12 md:py-16"
+      className="bg-white bg-rereng-kujang px-4 py-10 md:px-8 lg:px-12 md:py-16"
     >
-      <div className="mx-auto max-w-[1400px]">
+      <div className="relative z-10 mx-auto max-w-[1400px]">
         <div className="mb-6 sm:mb-10 flex flex-col gap-5">
           <SectionHeading subtitle="Akses mudah ke dokumen resmi sebagai wujud transparansi dan akuntabilitas pemerintahan.">
             Transparansi Dokumen Daerah
@@ -1430,7 +1431,7 @@ function TransparansiDokumen() {
                       ? `${doc.title} || Dokumen ini dipublikasikan pada tanggal ${doc.date}`
                       : doc.title
                   }
-                  className="group p-1 sm:p-1.5 rounded-2xl sm:rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col min-w-0 w-full"
+                  className="group p-1 sm:p-1.5 rounded-2xl sm:rounded-[22px] bg-slate-200/25 border border-slate-300/75 transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col min-w-0 w-full"
                 >
                   <div className="flex flex-col flex-1 rounded-xl sm:rounded-2xl bg-white border border-slate-200/90 p-2.5 sm:p-4 shadow-sm transition-all duration-300 group-hover:border-[#159447]/40 min-w-0 overflow-hidden">
                     <div className="mb-2 sm:mb-3 flex justify-center">
@@ -1544,9 +1545,11 @@ function TransparansiDokumen() {
           )}
         </div>
 
-        {selectedDocument && (
-          <div
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-5"
+        {selectedDocument &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-5"
             onClick={handleCloseModal}
             role="dialog"
             aria-modal="true"
@@ -1741,56 +1744,74 @@ function TransparansiDokumen() {
                 </div>
               </div>
             </div>
-          </div>
-        )}
+          </div>,
+            document.body
+          )}
 
-        {downloadConfirm && (
-          <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-            <div className="bg-white rounded-xl shadow-2xl max-w-sm w-full p-6 animate-[fadeInUp_0.2s_ease-out]">
-              <div className="flex flex-col items-center text-center">
-                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-green-50 border-2 border-green-100">
-                  <svg
-                    className="h-6 w-6 text-[#159447]"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
+        {downloadConfirm &&
+          typeof document !== 'undefined' &&
+          createPortal(
+            <div
+              className="fixed inset-0 z-[70] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="download-confirm-title"
+              onClick={() => setDownloadConfirm(null)}
+            >
+              <div
+                className="bg-white rounded-xl shadow-2xl max-w-sm w-full p-6 animate-[fadeInUp_0.2s_ease-out]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex flex-col items-center text-center">
+                  <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-green-50 border-2 border-green-100">
+                    <svg
+                      className="h-6 w-6 text-[#159447]"
+                      fill="none"
+                      stroke="currentColor"
+                      viewBox="0 0 24 24"
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth={2}
+                        d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                      />
+                    </svg>
+                  </div>
+                  <h3
+                    id="download-confirm-title"
+                    className="mb-2 text-lg font-bold text-[#1b293c]"
                   >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                    />
-                  </svg>
-                </div>
-                <h3 className="mb-2 text-lg font-bold text-[#1b293c]">
-                  Konfirmasi Unduhan
-                </h3>
-                <p className="mb-6 text-sm text-[#66758a]">
-                  Apakah yakin ingin unduh dokumen ini?
-                </p>
-                <div className="flex w-full gap-3">
-                  <button
-                    onClick={() => setDownloadConfirm(null)}
-                    className="flex-1 rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors"
-                  >
-                    Tidak
-                  </button>
-                  <a
-                    href={downloadConfirm.pdfUrl || '#'}
-                    download
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={() => setDownloadConfirm(null)}
-                    className="flex-1 rounded-lg bg-[#159447] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0f7a36] transition-colors flex items-center justify-center"
-                  >
-                    Ya
-                  </a>
+                    Konfirmasi Unduhan
+                  </h3>
+                  <p className="mb-6 text-sm text-[#66758a]">
+                    Apakah yakin ingin unduh dokumen ini?
+                  </p>
+                  <div className="flex w-full gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setDownloadConfirm(null)}
+                      className="flex-1 min-h-[44px] rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-700 hover:bg-gray-50 transition-colors cursor-pointer"
+                    >
+                      Tidak
+                    </button>
+                    <a
+                      href={downloadConfirm.pdfUrl || '#'}
+                      download
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={() => setDownloadConfirm(null)}
+                      className="flex-1 min-h-[44px] rounded-lg bg-[#159447] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#0f7a36] transition-colors flex items-center justify-center cursor-pointer"
+                    >
+                      Ya
+                    </a>
+                  </div>
                 </div>
               </div>
-            </div>
-          </div>
-        )}
+            </div>,
+            document.body
+          )}
       </div>
     </section>
   )
@@ -1945,12 +1966,12 @@ function MediaSection({ settings }: { settings: MediaSettings }) {
   }, [])
 
   return (
-    <section className="bg-white px-4 pb-8 sm:pb-10 md:px-8 lg:px-12 md:pb-16">
-      <div className="mx-auto grid max-w-[1400px] grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12 lg:items-start">
+    <section className="bg-white bg-rereng-kujang px-4 pb-8 sm:pb-10 md:px-8 lg:px-12 md:pb-16">
+      <div className="relative z-10 mx-auto grid max-w-[1400px] grid-cols-1 gap-4 sm:gap-6 lg:grid-cols-12 lg:items-start">
         <div className="lg:col-span-4 lg:relative lg:h-full">
           <div
             data-tts={(settings.gprTitle || 'GPR Komdigi').replace(/\bKOMDIGI\b/g, 'Komdigi')}
-            className="group p-1 sm:p-1.5 rounded-[18px] sm:rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col lg:absolute lg:inset-0"
+            className="group p-1 sm:p-1.5 rounded-[18px] sm:rounded-[22px] bg-slate-200/25 border border-slate-300/75 transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col lg:absolute lg:inset-0"
           >
             <div className="flex flex-col flex-1 h-full rounded-[14px] sm:rounded-2xl bg-white border border-slate-200/90 p-2.5 sm:p-5 shadow-sm transition-all duration-300 group-hover:border-[#159447]/40">
               <div className="flex items-center justify-between gap-2 sm:gap-3 pb-2.5 mb-2.5 sm:pb-4 sm:mb-4 border-b border-slate-100 shrink-0">
@@ -2015,7 +2036,7 @@ function MediaSection({ settings }: { settings: MediaSettings }) {
         <div className="lg:col-span-8">
           <div
             data-tts="Video profil Kota Sukabumi"
-            className="group p-1 sm:p-1.5 rounded-[18px] sm:rounded-[22px] bg-slate-200/55 border border-slate-300/70 backdrop-blur-sm transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col"
+            className="group p-1 sm:p-1.5 rounded-[18px] sm:rounded-[22px] bg-slate-200/25 border border-slate-300/75 transition-all duration-300 hover:bg-[#159447]/10 hover:border-[#159447]/35 hover:shadow-lg flex flex-col"
           >
             <div className="aspect-video w-full overflow-hidden rounded-[14px] sm:rounded-2xl border border-slate-200/90 bg-slate-900 shadow-sm transition-all duration-300 group-hover:border-[#159447]/40">
               <iframe
